@@ -3,14 +3,14 @@ import {displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,typ
 import {hound,face,body} from './art.mjs'
 const $=s=>document.querySelector(s),key='sr-garage-v5'
 const c=migrate(JSON.parse(localStorage.getItem(key))||fresh())
-const main=$('main'),tabs=['主頁','互動區','犬隊','訓練','商店','比賽區','','','Casino'],periods=['日賽','週賽','月賽']
+const main=$('main'),tabs=['HOME','YARD','TEAM','TRAIN','SHOP','RACE','','','CASINO'],periods=['日賽','週賽','月賽']
 const fmt=n=>n.toLocaleString('en-US'),escapeName=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const name=d=>d.nickname?escapeName(d.nickname):types[d.type]+' #'+String(d.id).padStart(2,'0')
 let visit
 const current=()=>c.dogs.find(d=>d.id===(([1,3].includes(page)&&visit)||c.id))
 const save=()=>localStorage.setItem(key,JSON.stringify(c))
 let page=0,period=2,track=0,bet=1,target=-1,boost=false,busy=false,stop=false,fast=false,lastSpin,timer,idle
-const icons=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 21C-8 9 7 -2 12 7C17 -2 32 9 12 21Z','M4 18L9 12Q12 9 15 12L20 18Q21 23 12 20Q3 23 4 18ZM4 8v1M9 4v2M15 4v2M20 8v1','M3 8V16M6 5V19M18 5V19M21 8V16M6 12H18','M4 8H20L21 21H3ZM8 10V6Q12 -1 16 6V10']
+const icons=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 21C-8 9 7 -2 12 7C17 -2 32 9 12 21Z','M5 21V14L3 9L6 3L10 7L16 8L21 12L19 15H14L13 21Z','M3 8V16M6 5V19M18 5V19M21 8V16M6 12H18','M4 8H20L21 21H3ZM8 10V6Q12 -1 16 6V10']
 icons[5]='M4 22V3Q8 0 13 4T21 4V14Q17 17 13 14T4 13'
 icons[8]='M3 3H21V21H3ZM8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1'
 let city=cities.find(x=>x.id===c.city)||cities[0],entrant=racer(c).id
@@ -27,7 +27,7 @@ function note(msg){
  timer=setTimeout(()=>$('output').textContent='',2600)
 }
 function header(){
- const identity=page===4?btn(portrait(c.trainer.avatar)+'<b>'+trainerName()+'</b>','trainer','shopTrainer'):'<b>STEEL <em>RACERS</em></b>'
+ const identity=page===4?btn(portrait(c.trainer.avatar)+'<b>'+trainerName()+'</b>','trainer','shopTrainer'):page===0?'':'<b>STEEL <em>RACERS</em></b>'
  $('header').innerHTML=identity+btn('◈ '+fmt(c.g)+' G','tab4','gold')+btn('◆ '+fmt(c.n)+' N','tab4','mint')
 }
 function gauge(d){
@@ -76,29 +76,46 @@ function trainer(){
  title('我的賽犬','冠軍犬另標示')+'<div class="members">'+c.dogs.map(p=>btn(face(p)+stars(p)+'<strong>'+name(p)+'</strong><small>'+(p.wins?'冠軍':'')+(p.ice?' 冰凍':'')+'</small>','detail'+p.id,'member')).join('')+'</div>'
 }
 const toolsPath=[
- 'M6 3H18V8Q18 16 12 16Q6 16 6 8ZM6 5H2Q2 11 7 11M18 5H22Q22 11 17 11M12 16V21M7 21H17',
- 'M3 8H20L15 3M21 16H4L9 21',
- 'M4 18L9 12Q12 9 15 12L20 18Q21 23 12 20Q3 23 4 18ZM4 8V10M9 4V6M18 5H24M21 2V8',
- 'M16 3A6 6 0 0 0 10 11L3 18L6 21L13 14A6 6 0 0 0 21 8L17 10L14 7Z']
+ 'M3 5L9 12L3 19M9 5L15 12L9 19M15 5L21 12L15 19',
+ 'M4 21V14L2 9L5 3L9 7L14 8L18 11L16 14H12L11 21ZM20 15V21M17 18H23',
+ 'M10 3H14L15 6L18 5L20 8L18 11V13L20 16L18 19L15 18L14 21H10L9 18L6 19L4 16L6 13V11L4 8L6 5L9 6ZM12 9L15 12L12 15L9 12Z']
+// 011: the home page is English only. Other pages keep their copy until their own batch.
+const EN={
+ skills:['Speed','Stamina','Agility','Burst','Smart'],
+ moods:{'♡ 想你了':'Misses you','☁ 觀望中':'Watching','♥ 興高采烈':'Thrilled','♥ 開心':'Happy','♡ 放鬆':'Relaxed'},
+ replies:['Paws the ground, ready to go!','Rests its chin on your hand.','Looks away, but the tail keeps wagging.','Takes a careful sniff and relaxes.','Tilts its head and circles you.']}
+// The default trainer name is stored in Chinese. Translate it for display only, never in the save.
+const riderName=()=>c.trainer.name==='訓狗師'?'Rider':trainerName()
+const seasonEN=()=>new Date(c.ends[2]-28800001).toLocaleDateString('en-US',{timeZone:'Asia/Taipei',month:'short',year:'numeric'}).toUpperCase()
+// Analog dials: 240 degree sweep, zero at lower left, full scale is the stat cap.
+const dialArc='M10.35 44.5A25 25 0 1 1 53.65 44.5'
+const dialTicks=Array.from({length:21},(_,i)=>`<path class="${i%4?'':'major'}" transform="rotate(${i*12-120} 32 32)" d="M32 5V${i%4?8.5:12}"/>`).join('')
+function meters(d){
+ return '<div class="meters">'+EN.skills.map((label,i)=>{
+  const angle=240*Math.min(1,d.stats[i]/cfg.cap)-120
+  return `<div class="${i===d.type?'top':''}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="bezel" cx="32" cy="32" r="30.5"/><circle class="dial" cx="32" cy="32" r="28.5"/><path class="redline" d="${dialArc}" pathLength="100" stroke-dasharray="0 80 20"/>${dialTicks}<path class="needle" transform="rotate(${angle.toFixed(1)} 32 32)" d="M30.2 37L31.4 9H32.6L33.8 37Z"/><circle class="hub" cx="32" cy="32" r="4"/></svg><b>${fmt(d.stats[i])}</b><small>${label}</small></div>`
+ }).join('')+'</div>'
+}
 function home(d){
- const rows=board(c,2),first=rows[0]
+ const rows=board(c,2),first=rows[0],me=rows.find(r=>r.me),claimed=c.claim===c.ends[0]
  const tool=(i,l,a)=>btn('<svg viewBox="0 0 24 24"><path d="'+toolsPath[i]+'"/></svg>'+l,a,'tool')
  const complete=!d.left||d.stats.every(n=>n>=limit(d))
  return `<div class="mast">
- ${btn(portrait(c.trainer.avatar)+'<b>'+trainerName()+'</b>','trainer','identity')}
- ${btn('<small>MEMPHIS　/　SEASON</small>'+season()+' ›','ladder','season')}</div>
+ ${btn('<span class="frame">'+portrait(c.trainer.avatar)+'</span><b>'+riderName()+'</b>','trainer','identity')}
+ ${btn('<b>'+seasonEN()+'</b><em>SEASON</em><span>RANK <strong>'+rankText(rows)+'</strong> '+fmt(me.pt)+' PT</span>','ladder','season')}</div>
  <div class="hero pit">
- <button data-a="touch" aria-label="與展示犬互動" class="displayDog">${body(d)}</button>
- <div class="rails">${tool(0,'排名','ladder')}${tool(1,'換犬','swap')}</div>
- <div class="rails right">${tool(2,'招募','recruit')}${tool(3,'改裝','detail'+d.id)}</div>
- <div class="plate"><b>${name(d)}</b> ${stars(d)}<small>${skills[d.type]}型　/　${traits[d.trait]}　·　${active(c).length>1?'左右滑動換犬':'點一下和牠打招呼'}</small></div></div>
- <div class="condition">${btn(mood(d,c.ends[0])+'　'+d.bond+' ›','tab1','bond')}<small>${complete?'訓練完成':'訓練剩餘 '+fmt(d.left)+' 次'}</small>${btn(c.claim===c.ends[0]?'已領補給':'領補給','claim','gold',c.claim===c.ends[0])}</div>
- <div class="panel007">${gauge(d)}</div>
- ${btn('♛　月榜領先　'+(first.me?trainerName():first.name)+'　'+fmt(first.pt)+' PT　›','ladder','leading')}
- <div class="actions launch">${btn('後院互動','tab1')}${btn('ϟ　動力訓練　»','tab3','primary')}</div>`
+ <button data-a="touch" aria-label="Pet your dog or swipe to swap" class="displayDog">${body(d)}</button>
+ <div class="rails">${tool(0,'SWAP','swap')}</div>
+ <div class="rails right">${tool(1,'RECRUIT','recruit')}${tool(2,'MODS','detail'+d.id)}</div></div>
+ ${btn('<svg viewBox="0 0 24 24"><path d="M12 1L23 12L12 23L1 12ZM12 8V16M8 12H16"/></svg>INTERACT','tab1','interact')}
+ <div class="plate"><b>${d.nickname?name(d):name(d).replace(/#.*/,'<em>$&</em>')}</b> ${stars(d)}<small>CLASS: ${EN.skills[d.type]}</small></div>
+ <div class="info"><div class="condition">${btn('<small>MOOD</small><b>'+EN.moods[mood(d,c.ends[0])]+' <span>BOND '+d.bond+'</span></b>','tab1','bond')}<div><small>TRAINING</small><b>${complete?'Complete':fmt(d.left)+' left'}</b></div>${btn('<small>DAILY</small><b>'+(claimed?'Claimed':'Claim')+'</b>','claim','daily',claimed)}</div>
+ ${meters(d)}</div>
+ ${btn('<em>//</em> MONTHLY LEADER <b>'+(first.me?riderName():first.name)+'</b><span>'+fmt(first.pt)+' PT</span><i>›</i>','ladder','leading')}
+ ${btn('TRAIN<svg viewBox="0 0 48 24"><path d="M2 2H9L17 12L9 22H2L10 12ZM17 2H24L32 12L24 22H17L25 12ZM32 2H39L47 12L39 22H32L40 12Z"/></svg>','tab3','train')}`
 }
 function swap(){
- receipt('切換展示犬','<div class="members">'+active(c).map(d=>btn(face(d)+stars(d)+'<strong>'+name(d)+'</strong>','display'+d.id,'member '+(c.id===d.id?'marked':''))).join('')+'</div>')
+ receipt('Swap Dog','<div class="members">'+active(c).map(d=>btn(face(d)+stars(d)+'<strong>'+name(d)+'</strong>','display'+d.id,'member '+(c.id===d.id?'marked':''))).join('')+'</div>','CLOSE')
 }
 function showDog(id,dir=1){
  if(id===c.id)return
@@ -125,7 +142,7 @@ main.addEventListener('pointerup',e=>{
  if(Math.abs(dx)<35||Math.abs(dx)<Math.abs(dy))return
  ignoreTap=true
  const dir=dx<0?1:-1
- if(active(c).length===1)return note('目前只有一隻現役犬')
+ if(active(c).length===1)return note('You only have one active dog')
  showDog(displayAfterSwipe(c,dir),dir)
 })
 const moods=['再跑一場吧，這次我一定贏！','今天可以多陪我一下嗎？','我才沒有在等你……要出去嗎？','那邊有聲音，陪我看看好嗎？','門外飛過的是什麼？一起去看！']
@@ -319,11 +336,11 @@ function received(){
  '<div class="actions">'+btn('加入犬隊','tab2','primary')+btn('再抽一次 · '+cfg.prices[mode]+' N','repeat')+'</div>'+btn('返回招募頁','recruit','wide')
 }
 const symbols=['ϟ','♥','➤','✹','◎','★']
-function receipt(title,content){
+function receipt(title,content,done='確認'){
  const dialog=document.createElement('dialog')
  dialog.className='receipt'
  dialog.setAttribute('aria-label',title)
- dialog.innerHTML='<small>STEEL RACERS　 /　 07</small><h2>'+title+'</h2>'+content+btn('確認','confirm','primary wide')
+ dialog.innerHTML='<small>STEEL RACERS　 /　 07</small><h2>'+title+'</h2>'+content+btn(done,'confirm','primary wide')
  document.body.append(dialog)
  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
  dialog.showModal()
@@ -611,7 +628,7 @@ document.onclick=e=>{
   d.lastContact=c.ends[0]
   render()
   $('.displayDog .dog').animate([{transform:'none'},{transform:'translateY(-10px) rotate('+[3,-4,2,-2,5][d.trait]+'deg)'},{transform:'none'}],500)
-  return note(replies[d.trait])
+  return note(EN.replies[d.trait])
  case 'swap':return swap()
  case 'display':button.closest('dialog').close();return showDog(i)
  case 'ground':{
@@ -634,7 +651,7 @@ document.onclick=e=>{
   if(!purchase(c,a,i))return note('餘額不足')
   return purchased(a,i,before)
  }
- case 'claim':if(claim(c))note('+100,000 G · +3 N · 罐頭、飛盤各一');break
+ case 'claim':if(claim(c))note('+100,000 G · +3 N · +1 Food · +1 Disc');break
  case 'draw':case 'target':case 'ten':case 'repeat':{
   if(a!=='repeat')mode=a==='draw'?'single':a
   const pups=recruit(c,mode,drawType)

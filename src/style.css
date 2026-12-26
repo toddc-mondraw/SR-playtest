@@ -357,3 +357,100 @@ body:has(.depot) nav{height:calc(64px + env(safe-area-inset-bottom))}
 :is(.run,.chase,.slow,.eager) .art,.moving .art{animation:trot .32s ease-in-out infinite alternate}
 .field .slow .art{animation-duration:.7s;animation-iteration-count:4}
 @keyframes trot{from{transform:rotate(-1.5deg)}to{transform:translateY(-3%) rotate(1.5deg)}}
+
+/* 011 • home page after the v3 concept: gunmetal, race orange, hard chamfers, no rounded corners. Home only. */
+body:has(.pit){--hot:#ff4b1f;--steel:#8296a5;--rim:linear-gradient(#5d6b76,#333c44);--face:linear-gradient(135deg,#1b1f23,#0c0e10 70%);--top:118px;--stage:clamp(178px,min(44dvh,100dvh - 500px - env(safe-area-inset-bottom)),420px);background:#090a0c;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body:has(.pit) :is(button,.receipt,output,.face,.member){border-radius:0}
+/* Chamfered box: the element paints the rim, its :before paints the face one pixel inside */
+body:has(.pit) header button,.mast .season,.frame,.pit .tool,.interact,.plate,.info,.leading,.train{--cut:9px;position:relative;isolation:isolate;border:0;box-shadow:none;background:var(--rim);clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+body:has(.pit) header button:before,.mast .season:before,.frame:before,.pit .tool:before,.interact:before,.plate:before,.info:before,.leading:before,.train:before{content:'';position:absolute;z-index:-1;inset:1px;background:var(--face);clip-path:inherit}
+
+body:has(.pit) header{position:absolute;inset:0 0 auto;max-width:430px;margin:auto;height:40px;justify-content:flex-end;gap:6px;background:none;pointer-events:none}
+body:has(.pit) header button{pointer-events:auto;height:30px;min-height:30px;padding:0 9px 0 13px;font-size:13px;color:#eef2f5}
+body:has(.pit) header button:after{content:'+';margin-left:8px;color:var(--hot);font-weight:900}
+.mast{position:relative;z-index:2;height:var(--top);margin:0 -4px;padding:6px 0 4px;align-items:flex-end;gap:10px}
+.mast .identity{align-self:flex-start;flex:1;width:auto;min-width:0;flex-direction:row;align-items:center;gap:8px;text-align:left;color:#fff}
+.frame{flex:none;width:52px;height:52px;padding:2px}
+.mast .portrait{width:48px;height:48px;border-radius:0;box-shadow:none;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.mast .identity b{flex:1;min-width:0;padding:2px 0 5px;font:italic 900 16px Arial;text-transform:uppercase;border-bottom:2px solid var(--hot);text-shadow:0 1px 4px #000}
+.mast .season{--cut:13px;flex:0 0 60%;height:70px;gap:0;justify-content:center;padding:5px 8px 5px 15px;text-shadow:0 1px 3px #000}
+.mast .season:before{background:linear-gradient(100deg,#0c0e10 34%,#0c0e10b3 52%,transparent 72%),linear-gradient(#2a323899,#2a323899),url(../design/007-season.webp) 62% 0/cover;background-blend-mode:normal,color,normal}
+.season b{font:italic 900 20px/1 Arial;letter-spacing:-.4px;color:#fff}
+.season em{font:italic 700 10px/1.5 Arial;letter-spacing:4px;color:#b9c7d1}
+.season span{margin-top:3px;font:italic 700 11px Arial;color:#b9c7d1}
+.season strong{margin-right:3px;font-size:15px;color:var(--hot)}
+
+.pit{height:calc(var(--stage) + var(--top));margin-top:calc(var(--top)*-1);background:radial-gradient(ellipse 85% 60% at 50% 66%,transparent 25%,#050607c7 100%),linear-gradient(#07080a99,transparent 45% 82%,#090a0c),linear-gradient(#30363be6,#30363be6),linear-gradient(#0506074d,#0506074d),url(../design/007-garage.webp) 50% 100%/auto 112%;background-blend-mode:normal,normal,color,normal,normal}
+/* Angled work light falling onto the dog from the upper left */
+.pit:before{content:'';position:absolute;z-index:-1;inset:0 0 6%;background:radial-gradient(circle at 24% 84px,#fff 0 9px,#ffffff59 13px,transparent 34px),conic-gradient(from 134deg at 24% 78px,transparent 2deg,#dfe8ee4d 12deg,#f4f8fa99 21deg,#dfe8ee4d 31deg,transparent 43deg);mask-image:linear-gradient(#000 45%,#0009 78%,transparent);mix-blend-mode:screen;pointer-events:none}
+/* Lit ring with a contact shadow */
+.pit:after{inset:auto auto calc(var(--stage)*.02) 50%;width:86%;height:calc(var(--stage)*.18);translate:-50% 0;border-radius:50%;border:2px solid #ff6a3a;background:radial-gradient(ellipse 72% 46% at 50% 54%,#020203f0 25%,#0202038c 62%,transparent),radial-gradient(ellipse at center,#e8eef266,#9fb0bc33 62%,#ff4b1f26);box-shadow:0 0 12px #ff4b1f8c,inset 0 0 16px #ff4b1f4d}
+.pit .displayDog{top:auto;bottom:max(28px,var(--stage)*.085);height:calc(var(--stage)*.8);translate:-50% 0}
+.pit .displayDog .dog{filter:brightness(1.05) contrast(1.05) drop-shadow(0 -1px 1px #e8f0f5b3) drop-shadow(0 5px 5px #000c)}
+.pit .rails{left:6px;top:calc(var(--top) + var(--stage)*.55);gap:8px}
+.pit .right{left:auto;right:6px}
+.pit .tool{--rim:linear-gradient(#6d7c88 60%,var(--hot) 92%);display:flex;align-items:center;gap:5px;min-width:0;min-height:0;width:max-content;height:42px;padding:0 10px 0 8px;font:italic 900 12px Arial;color:#fff}
+.pit .right .tool{width:94px}
+.pit .tool svg,.pit .right .tool svg{width:20px;height:20px;margin:0;stroke:var(--hot);stroke-width:1.7;stroke-linejoin:miter;stroke-linecap:butt}
+.interact{--cut:12px;--rim:linear-gradient(#7d8b96,#8a3a22 60%,var(--hot));z-index:2;display:flex;align-items:center;justify-content:center;gap:9px;width:176px;height:42px;min-height:0;margin:-26px auto 0;padding:0 14px;font:italic 900 19px Arial;color:#fff}
+.interact svg{width:23px;fill:none;stroke:var(--hot);stroke-width:2.2}
+
+/* Name ribbon, slanted like a race number board */
+.plate{inset:auto;width:88%;margin:5px auto 0;padding:4px 30px 5px;white-space:nowrap;clip-path:polygon(26px 0,100% 0,calc(100% - 26px) 100%,0 100%);--rim:linear-gradient(90deg,var(--hot) 0 9%,#5d6b76 9.5% 90%,var(--hot) 91%)}
+.plate b:first-child{max-width:66%;font:italic 900 23px/26px Arial;color:#fff}
+.plate em{color:var(--hot)}
+.plate .gold{letter-spacing:1px;color:var(--hot)}
+.plate small{margin:0;font:italic 700 11px Arial;letter-spacing:.8px;text-transform:uppercase;color:#9fb1be}
+.info{--cut:12px;margin:6px -4px 0;padding:0 9px 9px}
+.info .condition{display:grid;grid-template-columns:1.5fr 1fr .8fr;gap:0;border-bottom:1px solid #8296a540}
+.info .condition>*{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:42px;padding:4px 2px;border:0;background:none;text-align:center;opacity:1}
+.info .condition>*+*{border-left:1px solid #8296a540}
+.info .condition small{font-size:10px;font-weight:400;letter-spacing:.6px;color:#9fb1be}
+.info .condition b{font-size:14px;color:#fff;white-space:nowrap}
+.info .condition span{margin-left:3px;color:#9fb1be;font-size:11px}
+.info .daily b{color:var(--hot)}
+.info .daily:disabled b{color:#7d8992}
+/* Analog instrument cluster */
+.meters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:7px;text-align:center}
+.meters>div{position:relative;--needle:#eef2f5}
+.meters .top{--needle:var(--hot)}
+.meters svg{display:block;width:100%;max-width:58px;margin:auto}
+.meters .bezel{fill:#0a0c0e;stroke:#6d7c88;stroke-width:2}
+.meters .top .bezel{stroke:var(--hot)}
+.meters .dial{fill:#14181b;stroke:#000;stroke-width:1}
+.meters path{fill:none;stroke:#8296a5;stroke-width:1}
+.meters .major{stroke:#eef2f5;stroke-width:1.8}
+.meters .redline{stroke:#ff4b1f;stroke-width:3.5}
+.meters .needle{fill:var(--needle);stroke:none;filter:drop-shadow(0 1px 1px #000)}
+.meters .hub{fill:#2a3137;stroke:#8296a5;stroke-width:1.2}
+.meters b{position:absolute;left:0;bottom:19px;width:100%;font:italic 900 11px/12px Arial;letter-spacing:-.2px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.meters .top b{color:var(--hot)}
+.meters small{margin-top:2px;font-size:10px;line-height:12px;font-weight:700;text-transform:uppercase;letter-spacing:0;color:#aebcc7}
+main:has(.pit) .leading{display:flex;align-items:center;gap:6px;width:calc(100% + 8px);height:36px;min-height:36px;margin:6px -4px 0;padding:0 13px;color:#aebcc7;font:italic 700 12px Arial}
+.leading em{color:var(--hot);font-weight:900}
+.leading b{color:#fff;overflow:hidden;text-overflow:ellipsis}
+.leading span{margin-left:auto;color:#fff}
+.leading i{font:900 20px Arial;color:var(--hot)}
+.train{--cut:15px;--rim:linear-gradient(#ffb199,#ff4b1f 40%,#7d1c08);--face:repeating-linear-gradient(118deg,transparent 0 22px,#ffd2c426 22px 24px,transparent 24px 31px,#ffd2c414 31px 36px),linear-gradient(100deg,#5c1507,#d93410 45%,#ff5a26);display:flex;align-items:center;justify-content:space-between;width:calc(100% + 8px);height:56px;margin:6px -4px 0;padding:0 22px 0 26px;font:italic 900 31px Arial;letter-spacing:-.5px;color:#fff;text-shadow:0 2px 3px #5c1507}
+.train svg{width:52px;fill:#fff}
+.pit .tool:active,.interact:active,.train:active,main:has(.pit) .leading:active{filter:brightness(1.35)}
+
+/* Tab bar with slanted dividers and a raised centre tab, home page only */
+body:has(.pit) nav{height:calc(64px + env(safe-area-inset-bottom));gap:0;align-items:flex-start;background:linear-gradient(#191d21,#0b0d0f);border-top:1px solid #55626c}
+body:has(.pit) nav button{position:relative;font:italic 700 11px Arial;color:#a3b0ba}
+body:has(.pit) nav svg{stroke-linejoin:miter;stroke-width:1.8}
+body:has(.pit) nav button:nth-child(-n+4):not(:nth-child(2),:nth-child(3)):after{content:'';position:absolute;top:0;right:0;width:1px;height:64px;background:#55626c;transform:skewX(-14deg)}
+body:has(.pit) nav button[aria-current=page]{isolation:isolate;flex:1.25;top:-10px;height:74px;margin-bottom:-10px;padding-top:12px;color:#fff;box-shadow:none;background:linear-gradient(#8fa0ac,var(--hot));clip-path:polygon(17% 0,83% 0,100% 100%,0 100%)}
+body:has(.pit) nav button[aria-current=page]:before{content:'';position:absolute;z-index:-1;inset:2px 2px 3px;background:linear-gradient(#23282c,#3a150b);clip-path:inherit}
+body:has(.pit) .receipt{border-color:#5d6b76;background:linear-gradient(135deg,#1b1f23,#0c0e10 70%)}
+body:has(.pit) .receipt .primary{background:var(--hot);color:#fff}
+body:has(.pit) .receipt :is(.face,.art){border-radius:0}
+body:has(.pit) .receipt .members{grid-template-columns:repeat(4,minmax(0,1fr))}
+body:has(.pit) .receipt .member{background:#14171a}
+body:has(.pit) .receipt .member strong{margin:0;font:italic 800 10px/18px Arial;letter-spacing:-.2px;color:#fff;animation:none}
+body:has(.pit) .receipt>small,body:has(.pit) .receipt .gold{color:var(--steel)}
+body:has(.pit) .receipt .gold{color:var(--hot)}
+body:has(.pit) .receipt h2:before{background:var(--hot)}
+body:has(.pit) .receipt .marked{border-color:var(--hot)}
+body:has(.pit) output:not(:empty){background:#eef2f5;border-left:4px solid var(--hot)}
+@media(max-height:760px){body:has(.pit){--stage:clamp(178px,100dvh - 489px - env(safe-area-inset-bottom),420px)}.meters svg{max-width:44px}.meters b{bottom:16px;font-size:9px;line-height:10px}.pit .rails{top:calc(var(--top) + var(--stage)*.33)}}

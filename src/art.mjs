@@ -105,7 +105,7 @@ function crop(d,file,windows,masked){
   (masked?`mask-image:${image(file+'-mask')};mask-position:${position};mask-size:${scale};`:'')+
   `filter:hue-rotate(${hue}deg) brightness(${light}%)"></span>`
 }
-const label=d=>`role="img" aria-label="賽犬 ${d.id}" data-cell="${look(d).cell}"`
+const label=d=>`role="img" aria-label="Dog ${d.id}" data-cell="${look(d).cell}"`
 export const face=d=>`<span class="dog face" ${label(d)}>${crop(d,'portraits',faces)}</span>`
 export function body(d,action=''){
  const left=leftward[d.type].includes(look(d).cell)?'left':''
