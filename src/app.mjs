@@ -1,6 +1,6 @@
-import {cities,casinoRoll} from './cities.mjs'
+import {cities,casinoGame,casinoRoll} from './cities.mjs'
 import {displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,types,tracks,pick,dog,calendar,fresh,active,total,power,racer,roster,freeze,cfg,purchase,goods,payment,limit,migrate,recruit,upgrade,board,settle,claim,spin,race} from './rules.mjs'
-import {hound,face,body} from './art.mjs'
+import {hound,face,body,dash} from './art.mjs'
 import {voice,notes,touch,likes,tier,spots,tug,tugHit,holds} from './bond.mjs'
 import {stage,scripts} from './yard.mjs'
 import {stageView,treadmill} from './gym.mjs'
@@ -9,7 +9,7 @@ import {assemble,partner} from './sanctuary.mjs'
 const skills=['Speed','Stamina','Agility','Burst','Intelligence'],short=['SPD','STA','AGI','BST','INT']
 const $=s=>document.querySelector(s),key='sr-garage-v5'
 const c=migrate(JSON.parse(localStorage.getItem(key))||fresh())
-const main=$('main'),tabs=['HOME','YARD','TEAM','TRAIN','SHOP','RACE','','','CASINO'],periods=['日賽','週賽','月賽']
+const main=$('main'),tabs=['HOME','YARD','TEAM','TRAIN','SHOP','RACE'],periods=['DAILY','WEEKLY','MONTHLY']
 const fmt=n=>n.toLocaleString('en-US'),escapeName=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const name=d=>d.nickname?escapeName(d.nickname):types[d.type]+' #'+String(d.id).padStart(2,'0')
 let visit
@@ -18,11 +18,9 @@ const save=()=>localStorage.setItem(key,JSON.stringify(c))
 let page=0,period=2,track=0,bet=1,target=-1,boost=1,boostOpen=false,busy=false,stop=false,fast=false,lastSpin,timer
 const icons=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 21C-8 9 7 -2 12 7C17 -2 32 9 12 21Z','M5 21V14L3 9L6 3L10 7L16 8L21 12L19 15H14L13 21Z','M3 8V16M6 5V19M18 5V19M21 8V16M6 12H18','M4 8H20L21 21H3ZM8 10V6Q12 -1 16 6V10']
 icons[5]='M4 22V3Q8 0 13 4T21 4V14Q17 17 13 14T4 13'
-icons[8]='M3 3H21V21H3ZM8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1'
 let city=cities.find(x=>x.id===c.city)||cities[0],entrant=racer(c).id
 const venue=()=>city.venues[track]
 const runner=()=>active(c).find(x=>x.id===entrant)||current()
-const cityPicker=()=>'<select aria-label="城市" id="city">'+cities.map(x=>'<option value="'+x.id+'" '+(x===city?'selected':'')+'>'+x.name+'</option>').join('')+'</select>'
 const icon=i=>`<svg viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>`
 const btn=(label,act,cls='',disabled=false)=>`<button data-a="${act}" class="${cls}" ${disabled?'disabled':''}>${label}</button>`
 const title=(a,b)=>`<h2>${a}<small>${b}</small></h2>`
@@ -41,25 +39,38 @@ const sym=i=>'<i class="sym" style="--i:'+i+'"></i>'
 function profile(d){
  return `<div class="profile"><b>${name(d)}</b>　${skills[d.type].toUpperCase()} · M${d.stage}　<span>♥ ${d.bond}</span></div>`
 }
-function leaders(full=false){
- const rows=board(c,period),me=rows.findIndex(r=>r.me)
- const line=(r,i)=>`<div class="leader ${r.me?'you':''}"><strong>${i+1}</strong>${face(r.dog)}<div>${r.me?trainerName():r.name}<small>${name(r.dog)} · ${r.dog.stars}★ · ${short[r.dog.type]}</small></div><b>${fmt(r.pt)} PT</b></div>`
- return title(periods[period]+'領先榜','● 本機模擬')+'<section>'+rows.slice(0,full?100:5).map(line).join('')+(full||me<5||me>=100?'':line(rows[me],me))+(full?'':btn('查看完整榜單 →','rank','wide'))+'</section>'
-}
 const trainerName=()=>escapeName(c.trainer.name)
 const portrait=i=>`<i class="portrait" style="--x:${(i%4)*100/3}%;--y:${i<4?19:81}%"></i>`
 const stamp=(t,monthly=false)=>new Date(t).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',...monthly?{}:{day:'numeric'}})
 const season=()=>stamp(c.ends[2]-28800001,true)+'賽季'
 const rankText=rows=>visibleRank(rows)?'#'+visibleRank(rows):'—'
 let distance=-1
+// 016: rivals have no saved portrait, so one of the eight trainer portraits is picked from their dog's id.
+const rider=r=>r.me?{name:riderName(),face:c.trainer.avatar}:{name:r.name,face:r.dog.id%8}
+const hex=i=>'<span class="hex">'+portrait(i)+'</span>'
+const ordinal=['ST','ND','RD']
 function ranking(){
- const rows=board(c,2)
- const tabs='<div class="actions">'+btn('訓狗師月榜','monthly',distance<0?'on':'')+btn('賽道狗榜','courses',distance>=0?'on':'')+'</div>'
- const heading=row(btn('‹ 返回','back'),'<b>'+season()+'</b>')+'<div class="season placard">MEMPHIS　/　排行榜</div>'+tabs
- if(distance<0)return heading+row('我的排名　'+rankText(rows),'<b class="gold">'+fmt(rows.find(r=>r.me).pt)+' PT</b>')+leaders(true)
- const v=city.venues[distance],dogs=courseBoard(c,v.id)
- return heading+'<div class="actions">'+city.venues.map((v,i)=>btn(v.meters+' m','course'+i,i===distance?'on':'')).join('')+'</div>'+
- title(v.name,'本月 · 本機賽道紀錄')+'<section>'+(dogs.map((p,j)=>`<div class="leader"><strong>${j+1}</strong>${face(p)}<div>${name(p)}<small>${trainerName()}</small></div><b>${fmt(p.course[v.id])} PT</b></div>`).join('')||'<p>這條賽道還沒有成績。</p>')+'</section>'+btn('前往比賽','coursego','primary wide')
+ const records=distance>=0,v=city.venues[Math.max(0,distance)],mine={name:riderName(),face:c.trainer.avatar}
+ const board100=board(c,period)
+ const rows=records?courseBoard(c,v.id).map(d=>({dog:d,pt:d.course[v.id],who:mine})):board100.map(r=>({...r,who:rider(r)}))
+ const place=i=>{
+  const r=rows[i]
+  return '<div class="place p'+(i+1)+(r?.me?' you':'')+'">'+(r?'<div class="champ">'+body(r.dog)+'</div>':'')+
+   '<div class="block"><b class="medal">'+(i+1)+'<small>'+ordinal[i]+'</small></b>'+
+   (r?hex(r.who.face)+'<div><strong>'+r.who.name+'</strong><em>'+name(r.dog)+'</em><span>'+fmt(r.pt)+' PTS</span></div>':'<div><strong>OPEN</strong></div>')+'</div></div>'
+ }
+ const line=(r,i)=>'<div class="entry '+(r.me?'you':'')+'"><strong>'+(i+1)+'</strong>'+hex(r.who.face)+
+  '<div><b>'+r.who.name+'</b><em>'+name(r.dog)+'</em><small>'+types[r.dog.type]+' / '+r.dog.stars+'★</small></div><span>'+fmt(r.pt)+' <small>PTS</small></span></div>'
+ const me=board100.findIndex(r=>r.me),row=board100[me],ahead=board100[Math.min(me,100)-1]
+ return '<div class="podium"><div class="flag"></div><div class="heading">'+btn('‹ BACK','back','cut')+
+  '<p><b>'+(records?v.name+' '+v.meters+'m':'RANKING')+'</b>'+(records||period===2?seasonEN()+' SEASON':periods[period]+' BOARD')+'</p></div>'+
+  '<div class="steps">'+[1,0,2].map(place).join('')+'</div></div>'+
+  '<div class="switch">'+btn('TRAINERS','monthly',records?'':'on')+btn('TRACK RECORDS','courses',records?'on':'')+'</div>'+
+  (records?'<div class="tracks">'+city.venues.map((v,i)=>btn(v.meters+' m','course'+i,'cut '+(i===distance?'on':''))).join('')+'</div>':'')+
+  '<div class="entries">'+rows.slice(3,100).map((r,i)=>line(r,i+3)).join('')+(records&&!rows.length?'<p>No results on this track this month.</p>':'')+'</div>'+
+  (records?'<div class="pinned go">'+btn('RACE THIS TRACK','coursego','cut primary wide')+'</div>':
+  '<div class="pinned"><small>YOUR RANK</small>'+(me>0?'<i>'+fmt(ahead.pt-row.pt)+' PTS TO #'+Math.min(me,100)+'</i>':'')+
+  '<div class="entry"><strong>'+(me<100?me+1:'—')+'</strong>'+hex(c.trainer.avatar)+'<div><b><u>YOU</u> '+riderName()+'</b><em>'+name(row.dog)+'</em><small>'+types[row.dog.type]+' / '+row.dog.stars+'★</small></div><span>'+fmt(row.pt)+' <small>PTS</small></span></div></div>')
 }
 function trainer(){
  const {avatar,joined}=c.trainer,rows=board(c,2),s=trainerStats(c)
@@ -335,14 +346,14 @@ function currencyArt(key,i){
  const [x,y,w,h,view]=piles[i]
  return crop('assets/gold-coins-v2',1792,1344,[x,y,w,h],[x+w/2-view/2,y+h/2-view*.365,view,view*.73])
 }
-// 012: single, stack and crate for each supply. Larger packs use a wider window, so every pile fills its tile.
+// 016: single, stack and crate for each supply, from supplies-qty-v4.webp. The last number widens the window.
 const stacks={
- food:[[113,245,90,210],[354,245,490,210],[933,72,416,546]],
- disc:[[62,782,184,180],[303,806,593,132],[914,691,461,370]],
- stock:[[105,1271,95,277],[344,1281,501,267],[946,1133,390,562]]}
+ food:[[140,130,205,262],[488,42,525,412],[1062,16,706,476]],
+ disc:[[36,604,398,222],[488,512,596,318],[1094,476,678,416]],
+ stock:[[155,918,145,398],[530,918,428,400],[1078,908,660,434]]}
 function supplyArt(key,i){
- const [x,y,w,h]=stacks[key][i],view=[440,650,786][i]
- return crop('assets/supplies-qty-v3',1408,1760,[x,y,w,h],[x+w/2-view/2,y+h/2-view*.35,view,view*.7])
+ const [x,y,w,h]=stacks[key][i],view=Math.max(w,h/.7)*[1.34,1.12,1.02][i]
+ return crop('assets/supplies-qty-v4',1792,1344,[x,y,w,h],[x+w/2-view/2,y+h/2-view*.35,view,view*.7])
 }
 function packs(key){
  const currency=payment[key],items=cfg.packs[key],supply=currency==='g'
@@ -508,7 +519,7 @@ const potLine=d=>'<span>'+sym(5)+'FREE SPINS '+d.fg+' / 10</span>'
 const spinCost=()=>bet*1000*boost
 function training(d){
  const option=(v,label,on)=>'<option value="'+v+'" '+(on?'selected':'')+'>'+label+'</option>'
- return stageView(body(d),'<b>'+name(d)+'</b> '+stars(d)+'<small>'+sym(d.type)+skills[d.type]+'</small>',fmt(d.left))+meters(d)+
+ return stageView(body(d),dash(d),'<b>'+name(d)+'</b> '+stars(d)+'<small>'+sym(d.type)+skills[d.type]+'</small>',fmt(d.left))+meters(d)+
  '<div class="tune"><label>FOCUS<select id="target">'+['Balanced',...skills].map((v,i)=>option(i-1,v,i-1===target)).join('')+'</select></label>'+
  '<label>BET<select id="bet">'+[1,10,20,50,100,200].map(v=>option(v,'×'+v,v===bet)).join('')+'</select></label>'+btn(fast?'2× SPEED':'1× SPEED','speed','cut')+'</div>'+
  '<div class="slot"><div id="reels">'+reels()+'</div></div><div class="line"><p id="gain">'+growth()+'</p><div class="pot">'+potLine(d)+'</div></div>'+
@@ -578,42 +589,62 @@ function rivals(){
   return rival
  })
 }
-function eventPage(){
- const t=venue(),w=t.weights
- return row('<h2 style="color:'+city.theme+'">比賽區</h2>',cityPicker())+
- '<div class="actions">'+periods.map((v,i)=>btn(v+'<time></time>','event'+i,period===i?'on':'')).join('')+'</div>'+
- '<small>'+['逐場領 G','週末雙倍 · 前十 10 N，11–100 名 3 N','所有參賽犬總和 · 冠軍 300 N ＋ 300,000 G'][period]+' ｜ 同步計三榜</small>'+
- title('選擇場地',city.name.toUpperCase())+
- '<div class="venues">'+city.venues.map((v,i)=>btn(`<div style="--road:${v.theme}"><b>${v.meters} m</b><br>${v.name}<small>${v.surface} · ${v.weather}<br>彎道 ${v.curve}%</small></div>`,'track'+i,i===track?'on':'')).join('')+'</div>'+
- '<p>推薦型別 '+skills[w.indexOf(Math.max(...w))].toUpperCase()+'　<small>'+w.map((v,i)=>short[i]+' '+v+'%').join('　')+'</small></p>'+
- title('選擇出賽犬','不影響主頁展示')+
- '<select aria-label="出賽犬" id="choose">'+active(c).map(p=>'<option value="'+p.id+'" '+(p===runner()?'selected':'')+'>'+name(p)+' · '+short[p.type]+' · M'+p.stage+'</option>').join('')+'</select>'+
- '<div class="opponents">'+rivals().map(p=>'<div>'+hound(p)+name(p)+'<small>M'+p.stage+' · '+short[p.type]+'</small></div>').join('')+'</div>'+
- btn('報名開跑　'+t.meters+'m · '+fmt(t.fee)+' G','go','wide primary')+
- (c.last?btn('最近賽果 →','result','wide'):'')+leaders()+
- title('歷史結算','最近 30 筆')+c.history.map(r=>'<p>'+periods[r.k]+' '+(r.rank<=100?'#'+r.rank:'—')+'　+'+r.g+' G　+'+r.n+' N</p>').join('')
+// 016: the city map. The four plates are cut from race-city-concept-final.webp.
+function cityMap(){
+ const plate=(file,[x,y],act,label)=>'<button data-a="'+act+'" class="spot" aria-label="'+label+'" style="left:'+x+'%;top:'+y+'%;background-image:url(design/assets/cut/plate-'+file+'.webp)"></button>'
+ return '<section class="city"><div class="where">'+btn('‹','nocity','cut')+'<b>'+city.name.toUpperCase()+'<small>'+city.state+'</small></b>'+btn('›','nocity','cut')+'</div>'+
+  city.venues.map((v,i)=>plate(v.plate,v.spot,'track'+i,v.name+' '+v.kind+', '+v.meters+' m')).join('')+
+  plate('casino',city.casino.spot,'casino','Casino')+'</section>'
 }
+function venuePage(){
+ const t=venue(),w=t.weights,best=w.indexOf(Math.max(...w)),d=runner()
+ return '<div class="lane">'+row(btn('‹ BACK','tab5','cut'),'<b class="gold">'+t.zone.toUpperCase()+'</b>')+
+ '<h1>'+t.name+' <em>'+t.kind+'</em></h1>'+
+ '<div class="facts">'+[['LENGTH',t.meters+' m'],['SURFACE',t.surface],['CURVES',t.curve+'%'],['WEATHER',t.weather]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
+ title('WHAT COUNTS HERE','Best class: '+skills[best])+
+ '<div class="weigh">'+w.map((v,i)=>'<div>'+sym(i)+'<b>'+v+'%</b><small>'+short[i]+'</small></div>').join('')+'</div>'+
+ title('YOUR RACER','Home display stays the same')+
+ '<div class="entrant">'+face(d)+'<div><select aria-label="Racer" id="choose">'+active(c).map(p=>'<option value="'+p.id+'" '+(p===d?'selected':'')+'>'+name(p)+' / '+short[p.type]+' / '+p.stage+'★</option>').join('')+'</select>'+stars(d)+' <span>'+fmt(total(d))+' TOTAL</span></div></div>'+
+ '<div class="versus">'+rivals().map(p=>'<div>'+face(p)+'<b>'+name(p)+'</b><small>'+short[p.type]+' / '+p.stage+'★</small></div>').join('')+'</div>'+
+ btn('RACE / '+fmt(t.fee)+' G','go','cut primary wide')+
+ (c.last?btn('LAST RESULT','result','cut wide'):'')+
+ title('BOARDS','One race counts for all three')+
+ '<div class="boards">'+periods.map((v,i)=>btn('<b>'+v+'</b><time></time>','event'+i,'cut')).join('')+'</div>'+
+ (c.history.length?title('SETTLED','Latest 30')+c.history.map(r=>row('<span>'+periods[r.k]+' '+(r.rank<=100?'#'+r.rank:'—')+'</span>','<b>+'+fmt(r.g)+' G / +'+r.n+' N</b>')).join(''):'')+'</div>'
+}
+let stake=0,won=0
+const prize=i=>'<i class="prize" style="--i:'+i+'"></i>'
 function casino(){
- const {name,accent,felt}=city.casino
- const roll=c.roll
- return row('<h2>Casino</h2>',cityPicker())+
- `<section class="casino" style="--light:${accent};--felt:${felt}">
- <small>♦　${city.name.toUpperCase()}　♦</small>
- <h1>${name}</h1><div class="machine">${(roll?.symbols||[0,3,4]).map(i=>'<b>'+['7','♠','♣','♦','★'][i]+'</b>').join('')}</div>
- <strong>${roll?'＋ '+fmt(roll.g)+' G':'金幣拉霸'}</strong>
- ${btn('免費轉動','roll','wide primary')}
- <p>只賺 G，不增加賽犬能力</p></section>
- ${title('獎金表','試玩假設 · 待確認')}
- <section class="payout">${['三個相同','兩個相同','全部不同'].map((s,i)=>row(s,'<b>'+[1500,500,100][i]+' G</b>')).join('')}</section>
- <small>五種符號等機率，免費不限次。金幣可用於訓練與報名，無現金兌換。</small>`
+ const {bets}=casinoGame,bet=bets[stake],line=c.roll?.line??[1,2,0]
+ return '<section class="hall">'+btn('‹ BACK','tab5','cut leave')+
+ '<div class="cabinet '+(won?'won':'')+'"><div class="drums">'+line.map(i=>'<div class="drum"><div>'+prize(i)+'</div></div>').join('')+'</div><hr>'+
+ '<button data-a="roll" class="lever" aria-label="Pull the lever"></button></div>'+
+ '<div class="desk"><div class="readout"><small>WIN PAYOUT</small><b id="won">'+fmt(won)+'</b></div>'+
+ '<div class="readout"><small>BET</small><div>'+btn('−','less','',!stake)+'<b>'+fmt(bet)+'</b>'+btn('+','more','',stake===bets.length-1)+'</div></div>'+
+ '<div class="keys">'+btn('PAYTABLE','paytable','cut')+btn('MAX BET','maxbet','cut')+'</div>'+
+ '<button data-a="roll" class="spin" aria-label="Spin"><small>'+fmt(bet)+' G</small></button></div></section>'
+}
+function paytable(){
+ const {symbols}=casinoGame
+ receipt('PAYTABLE','<div class="pays">'+symbols.map((s,i)=>({...s,i})).sort((a,b)=>b.three-a.three).map(s=>
+  '<div>'+prize(s.i)+'<span>'+s.name+'</span><b>×'+s.three+(s.two?'<small>PAIR ×'+s.two+'</small>':'')+'</b></div>').join('')+'</div>'+
+  '<p>Three alike on the line pay the bet times the number shown. Two tags or two flags pay ×2. Bets and prizes are G only and never change your dogs.</p>','CLOSE')
 }
 async function roll(){
- busy=true
- const result=casinoRoll(c)
- save()
- $('.machine').classList.add('spinning')
- await wait(850)
- busy=false;render();note('獲得 '+fmt(result.g)+' G')
+ const bet=casinoGame.bets[stake],before=c.g,old=c.roll?.line??[1,2,0]
+ const result=casinoRoll(c,bet)
+ if(!result)return lack('g',bet)
+ // The result is saved first, so leaving early cannot change it.
+ save();busy=true;won=0
+ $('header .gold').textContent='◈ '+fmt(before-bet)+' G'
+ $('#won').textContent='0';$('.cabinet').classList.remove('won')
+ main.querySelectorAll('.hall button').forEach(el=>el.disabled=true)
+ await Promise.all([...document.querySelectorAll('.drum>div')].map((strip,i)=>{
+  const n=10+i*5
+  strip.innerHTML=prize(old[i])+Array.from({length:n-1},(_,k)=>prize((old[i]+3*k+i+1)%8)).join('')+prize(result.line[i])
+  return strip.animate([{transform:'none'},{transform:'translateY(-'+n*100+'%)'}],{duration:900+i*420,easing:'cubic-bezier(.25,.1,.2,1.02)',fill:'forwards'}).finished
+ }))
+ won=result.g;busy=false;render()
 }
 async function run(d){
  const t=venue()
@@ -621,7 +652,7 @@ async function run(d){
  const r=race(c,d,t,calendar(),Math.random,rivals())
  if(!r)return
  r.city=city.id;save();busy=true;header();scrollTo(0,0)
- main.innerHTML=title(t.name,t.meters+' M')+'<div class="road">'+[d,...rivals()].map((p,i)=>'<div><small>'+(i?'CPU '+i:'YOU')+'　'+name(p)+'</small>'+hound(p,'moving')+'</div>').join('')+'</div>'
+ main.innerHTML=title(t.name+' '+t.kind,t.meters+' M')+'<div class="road">'+[d,...rivals()].map((p,i)=>'<div><small>'+(i?'CPU '+i:'YOU')+'　'+name(p)+'</small>'+hound(p,'moving')+'</div>').join('')+'</div>'
  $('.road').style.setProperty('--road',t.theme)
  const duration=Math.min(14000,4500+1600*t.difficulty)
  const order=[0,1,2,3].sort((a,b)=>r.scores[b]-r.scores[a])
@@ -641,7 +672,7 @@ async function run(d){
      progress-=.13*(t<late?t/late:Math.max(0,1-(t-late)/.15))
      if(t>=late&&!el.classList.contains('burst')){
       el.classList.add('burst')
-      note('逆襲時刻！　再追一個！')
+      note('COMEBACK! One more to catch!')
      }
     }
     el.style.left=progress*74+'%'
@@ -653,22 +684,23 @@ async function run(d){
  })
  busy=false;page=6;render()
 }
+const form={'狀態絕佳':'Top form','有點緊張':'A little tense','發揮穩定':'Steady'}
 function result(){
- const r=c.last,d=c.dogs.find(x=>x.id===r.id)
- return title('比賽結算','FINISH　/　'+(r.venue?.meters??tracks[r.i][1])+' M')+
- '<section class="finish"><small>'+(r.venue?.name??tracks[r.i][0])+'</small><strong>#'+r.rank+'</strong>'+hound(d)+profile(d)+(r.states?'<b class="gold">'+r.states[0].label+' ×'+r.states[0].factor.toFixed(2)+'</b>':'')+'<p>'+(r.burst?'逆襲時刻！「還沒結束！」':EN.replies[d.trait])+'</p></section>'+
- '<section>'+row('獎金','<b>+'+fmt(r.prize)+' G</b>')+row('報名費','−'+fmt(r.fee)+' G')+row('日賽 ／ 週賽 ／ 月賽','<b>+'+r.pt+' / +'+r.weekly+' / +'+r.pt+' PT</b>')+row('目前'+periods[period]+'排名',rankText(board(c,period)))+'</section><div class="actions">'+btn('查看榜單','rank')+btn('再跑一場','again','primary')+'</div>'
+ const r=c.last,d=c.dogs.find(x=>x.id===r.id),v=city.venues.find(x=>x.id===r.venue?.id)
+ return title('RESULT','FINISH / '+(r.venue?.meters??tracks[r.i][1])+' M')+
+ '<section class="finish"><small>'+(v?v.name+' '+v.kind:'TRACK '+(r.i+1))+'</small><strong>#'+r.rank+'</strong>'+body(d)+profile(d)+(r.states?'<b class="gold">'+form[r.states[0].label]+' ×'+r.states[0].factor.toFixed(2)+'</b>':'')+'<p>'+(r.burst?'COMEBACK! It was not over yet.':EN.replies[d.trait])+'</p></section>'+
+ '<section>'+row('Prize','<b>+'+fmt(r.prize)+' G</b>')+row('Entry fee','<b>−'+fmt(r.fee)+' G</b>')+row('Daily / Weekly / Monthly','<b>+'+r.pt+' / +'+r.weekly+' / +'+r.pt+' PTS</b>')+row(periods[period]+' rank','<b>'+rankText(board(c,period))+'</b>')+'</section><div class="actions">'+btn('RANKING','rank','cut')+btn('RACE AGAIN','again','cut primary')+'</div>'
 }
 function render(){
  settle(c);save();header()
- const selected=[0,0,2,visit?2:0,4,5,5,5,8,2,0,0,0,0][page]
- $('nav').hidden=page===10||page===11
- $('nav').innerHTML=[4,2,0,5,8].map(i=>btn(icon(i)+tabs[i],'tab'+i)).join('')
+ const selected=[0,0,2,visit?2:0,4,5,5,5,5,2,0,0,0,0][page]
+ $('nav').hidden=[8,10,11,13].includes(page)
+ $('nav').innerHTML=[4,2,0,5].map(i=>btn(icon(i)+tabs[i],'tab'+i)).join('')
  $('nav [data-a=tab'+selected+']').setAttribute('aria-current','page')
- main.innerHTML=[home,yard,team,training,shop,eventPage,result,()=>btn('‹ 返回','back')+leaders(true),casino,detail,drawPage,received,trainer,ranking][page](current())
+ main.innerHTML=[home,yard,team,training,shop,cityMap,result,venuePage,casino,detail,drawPage,received,trainer,ranking][page](current())
  document.body.dataset.base=c.homeBase
- document.body.classList.toggle('hard',[1,3,4,9,10,11].includes(page))
- document.body.classList.toggle('over',[0,10,11].includes(page))
+ document.body.classList.toggle('hard',[1,3,4,5,6,7,8,9,10,11,13].includes(page))
+ document.body.classList.toggle('over',[0,5,10,11,13].includes(page))
  if(page===1){
   scene=stage($('.field'),body(current()),flyer('disc'),flyer('food'))
   startSweep()
@@ -681,7 +713,7 @@ function tick(){
  if(cal.ends[0]>c.ends[0]&&!busy)return render()
  document.querySelectorAll('time').forEach((el,i)=>{
   const t=Math.floor(cal.left[i]/1000)
-  el.textContent=(t>=86400?Math.floor(t/86400)+'天 ':'')+[Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60].map(v=>String(v).padStart(2,'0')).join(':')
+  el.textContent=(t>=86400?Math.floor(t/86400)+'d ':'')+[Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60].map(v=>String(v).padStart(2,'0')).join(':')
  })
 }
 function choose(id){
@@ -693,10 +725,6 @@ document.onchange=e=>{
  if(e.target.id==='filter')filters.type=+e.target.value-1
  if(e.target.id==='sort')filters.sort=+e.target.value
  if(e.target.id==='choose')entrant=+e.target.value
- if(e.target.id==='city'){
-  city=cities.find(x=>x.id===e.target.value)
-  c.city=city.id;track=0
- }
  if(e.target.id==='target')target=e.target.selectedIndex-1
  if(e.target.id==='bet')bet=+e.target.value
  render()
@@ -729,7 +757,7 @@ document.onclick=e=>{
  case 'monthly':distance=-1;break
  case 'courses':distance=0;break
  case 'course':distance=i;break
- case 'coursego':track=distance;entrant=racer(c).id;page=5;break
+ case 'coursego':track=distance;entrant=racer(c).id;page=7;break
  case 'trainer':page=12;break
  case 'avatar':c.trainer.avatar=i;break
  case 'touch':
@@ -754,8 +782,12 @@ document.onclick=e=>{
  case 'list':filters.ice=!!i;break
  case 'ready':if(!p.ice)c.racer=p.id;break
  case 'visit':visit=detailId;page=i;tray='';boost=1;lastSpin=null;break
- case 'tab':if(visit){visit=null;boost=1;lastSpin=null}page=i;tray='';boostOpen=false;if(!i)period=2;if(i===5)entrant=racer(c).id;break
+ case 'tab':if(visit){visit=null;boost=1;lastSpin=null}page=i;tray='';boostOpen=false;won=0;if(!i)period=2;if(i===5)entrant=racer(c).id;break
  case 'roll':return roll()
+ case 'casino':won=0;page=8;break
+ case 'less':case 'more':case 'maxbet':stake=a==='maxbet'?casinoGame.bets.length-1:stake+(a==='more'?1:-1);won=0;break
+ case 'paytable':return paytable()
+ case 'nocity':return note('More cities are on the way')
  case 'detail':detailId=i;returnPage=page;page=9;break
  case 'close':page=returnPage;break
  case 'recruit':if(page!==11)returnPage=page;page=10;break
@@ -792,16 +824,16 @@ document.onclick=e=>{
  case 'speed':fast=!fast;break
  case 'boost':if(num){boost=i;boostOpen=false}else boostOpen=!boostOpen;break
  case 'auto':case 'spin':return train(d,a==='auto'?10:1)
- case 'event':period=i;if(page!==5)entrant=racer(c).id;page=5;break
- case 'track':track=i;break
+ case 'event':previous=page;period=i;distance=-1;page=13;break
+ case 'track':track=i;page=7;break
  case 'go':return run(runner())
  case 'again':
   city=cities.find(x=>x.id===c.last.city)||city
   c.city=city.id
   track=Math.max(0,city.venues.findIndex(t=>t.id===c.last.venue?.id))
-  entrant=c.last.id;page=5;break
+  entrant=c.last.id;page=7;break
  case 'result':page=6;break
- case 'rank':previous=page;distance=-1;page=period===2?13:7;break
+ case 'rank':previous=page;distance=-1;page=13;break
  case 'back':page=previous;break
  default:return page===1?interact(a,i,d):undefined
  }
