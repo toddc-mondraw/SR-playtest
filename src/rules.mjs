@@ -19,14 +19,14 @@ export const cfg={
  partPrice:5,partGain:100,maxLevel:5,
  // 004 測試值：各列為入帳量、售價、標籤。美元只作模擬。
  packs:{
-  n:[[15,.99,'首購推薦'],[80,4.99,'+7%'],[170,9.99,'+13%'],[360,19.99,'+20% POPULAR'],[950,49.99,'+27%'],[2000,99.99,'+33% BEST VALUE']],
+  n:[[15,.99,'FIRST BUY'],[80,4.99,'+7%'],[170,9.99,'+13%'],[360,19.99,'+20% POPULAR'],[950,49.99,'+27%'],[2000,99.99,'+33% BEST VALUE']],
   g:[[50000,5,''],[220000,20,'+10%'],[600000,50,'+20%'],[1300000,100,'+30%'],[4200000,300,'+40% POPULAR'],[9000000,600,'+50% BEST VALUE']],
   food:[[1,3000],[5,12000],[15,30000]],
   disc:[[1,3000],[5,12000],[15,30000]],
   stock:[[1,8000],[5,32000],[15,80000]]
  }
 }
-export const goods={n:'NEON',g:'G',food:'罐頭',disc:'飛盤',stock:'BOOST'}
+export const goods={n:'NEON',g:'G',food:'FOOD',disc:'FRISBEE',stock:'BOOST'}
 export const payment={n:null,g:'n',food:'g',disc:'g',stock:'g'}
 export function purchase(c,key,index){
  const pack=cfg.packs[key]?.[index]

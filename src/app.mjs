@@ -27,7 +27,7 @@ function note(msg){
  timer=setTimeout(()=>$('output').textContent='',2600)
 }
 function header(){
- const identity=page===4?btn(portrait(c.trainer.avatar)+'<b>'+trainerName()+'</b>','trainer','shopTrainer'):page===0?'':'<b>STEEL <em>RACERS</em></b>'
+ const identity=page===4?btn(portrait(c.trainer.avatar)+'<b>'+riderName()+'</b>','trainer','shopTrainer'):page===0?'':'<b>STEEL <em>RACERS</em></b>'
  $('header').innerHTML=identity+btn('◈ '+fmt(c.g)+' G','tab4','gold')+btn('◆ '+fmt(c.n)+' N','tab4','mint')
 }
 function gauge(d){
@@ -279,34 +279,47 @@ function currencyArt(key,i){
  ${tall?`<clipPath id="pile${i}"><path d="M${left[i]} 704h60v-64h300v359h-360Z"/></clipPath>`:''}
  <image width="${w}" height="${h}" href="design/${file}.webp" ${tall?`clip-path="url(#pile${i})"`:''}/></svg></svg>`
 }
-function supplyArt(key){
- // The centre tile is the retired paw-print disc. Use the separate energy ring.
- if(key==='disc')return '<img class="supplyArt" alt="" src="design/assets/frisbee.webp">'
- const crop=key==='food'?'20 170 740 770':'1580 116 625 870'
- return `<svg class="supplyArt" aria-hidden="true" viewBox="${crop}" preserveAspectRatio="xMidYMid meet" overflow="hidden">
-  <clipPath id="item-${key}"><rect x="${key==='food'?20:1580}" width="${key==='food'?740:625}" height="1088"/></clipPath>
-  <image clip-path="url(#item-${key})" width="2288" height="1088" href="design/assets/supplies-sheet.webp"/></svg>`
+// 012: one sheet holds single, stack and crate art for each supply. Every tile shares one scale,
+// so a crate reads as more than a single item. Neighbouring crates overlap, hence the slanted seams.
+const supplyRows={food:0,disc:1,stock:2}
+const seams=[
+ [[1060,0],[1792,0]],
+ [[1060,420],[1300,440],[1400,468],[1500,497],[1792,497]],
+ [[1060,850],[1200,870],[1300,890],[1400,926],[1500,960],[1792,960]],
+ [[1060,1344],[1792,1344]]]
+const flat=[0,485,885,1344]
+function supplyArt(key,i){
+ const row=supplyRows[key],x=[273,774,1402][i]
+ const y=[[290,245,245],[706,690,708],[1108,1108,1130]][row][i]
+ const shape=i===2?[...seams[row],...seams[row+1].toReversed()]:
+  [[i?520:0,flat[row]],[i?1060:520,flat[row]],[i?1060:520,flat[row+1]],[i?520:0,flat[row+1]]]
+ return `<svg class="loot" viewBox="${x-350} ${y-245} 700 490" aria-hidden="true">
+ <clipPath id="cut-${key}${i}"><path d="M${shape.map(v=>v.join(' ')).join('L')}Z"/></clipPath>
+ <image clip-path="url(#cut-${key}${i})" width="1792" height="1344" href="design/assets/supplies-qty.webp"/></svg>`
 }
 function packs(key){
  const currency=payment[key],items=cfg.packs[key],supply=currency==='g'
  const tiles=items.map(([amount,price,tag],i)=>{
   const disabled=currency&&c[currency]<price
-  const priceLine='<span>'+cost(key,price)+'</span>'
-  if(supply)return btn('<b>'+['小','中','大'][i]+'包 × '+amount+'</b><small>'+fmt(price/amount)+' G / 件</small>'+priceLine,key+i,'',disabled)
-  const badge=tag||'基本包'
-  return btn('<small>'+badge+'</small>'+currencyArt(key,i)+'<b>'+fmt(amount)+' <em>'+goods[key]+'</em></b>'+priceLine,
+  const badge=supply?fmt(Math.round(price/amount))+' G EACH':tag||'BASIC'
+  return btn('<small>'+badge+'</small>'+(supply?supplyArt(key,i):currencyArt(key,i))+
+   '<b>'+(supply?'×':'')+fmt(amount)+' <em>'+goods[key]+'</em></b><span>'+cost(key,price)+'</span>',
    key+i,/POPULAR|BEST/.test(badge)?'featured':'',disabled)
  }).join('')
- const hint=currency&&items.some(([,price])=>price>c[currency])?
-  btn(goods[currency]+' 不足的方案已停用　前往 '+goods[currency]+' 禮包 ↑',currency==='g'?'togold':'toneon','hint'):''
- return '<div class="tiers '+key+'">'+tiles+'</div>'+hint
+ return '<div class="tiers '+(supply?'supply ':'')+key+'">'+tiles+'</div>'
+}
+// One hint per currency, shown when any pack priced in it is out of reach.
+function hint(currency,keys){
+ const short=keys.some(key=>cfg.packs[key].some(([,price])=>price>c[currency]))
+ return short?btn('NOT ENOUGH '+goods[currency]+'? GET MORE ↑',currency==='g'?'togold':'toneon','hint'):''
 }
 function shop(){
- return '<div class="depot"><div id="neon">'+title('NEON 禮包','模擬購買 · 不會扣款')+packs('n')+'</div>'+
- '<div id="gold">'+title('GOLD 兌換','使用 NEON 兌換 G')+packs('g')+'</div>'+
- '<div class="shelf">'+title('補給品','使用 G 購買 · 即時入庫')+['food','disc','stock'].map(key=>
- '<div class="stockline">'+supplyArt(key)+'<div><b>'+goods[key]+'</b><small>持有 '+c[key]+'</small></div><div class="offers">'+packs(key)+'</div>'+'</div>').join('')+'</div>'+
- row('<small>想找新夥伴？</small>',btn('前往招募 →','recruit','gold'))+'</div>'
+ const supplies=['food','disc','stock']
+ return '<div class="depot"><div id="neon">'+title('NEON PACKS','Simulated · No real charge')+packs('n')+'</div>'+
+ '<div id="gold">'+title('GOLD EXCHANGE','Trade NEON for G')+packs('g')+hint('n',['g'])+'</div>'+
+ '<div id="supplies">'+title('SUPPLIES','Pay with G · Instant delivery')+supplies.map(key=>
+ '<h3>'+goods[key]+'<span>OWNED <b id="own-'+key+'">'+fmt(c[key])+'</b></span></h3>'+packs(key)).join('')+hint('g',supplies)+'</div>'+
+ row('<small>Looking for a new dog?</small>',btn('RECRUIT ›','recruit','scout'))+'</div>'
 }
 function drawPage(){
  const {prices,rates,pity,pityMin,batchMin}=cfg
@@ -345,31 +358,59 @@ function receipt(title,content,done='確認'){
  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
  dialog.showModal()
 }
+// 012 flight timing in ms: gather at the centre, hold, then leave one by one.
+const flight={gather:260,spread:20,hold:300,gap:130,travel:620,size:46}
+const swarm={n:[6,7,8,8,9,10],g:[6,7,8,8,9,10],food:[1,5,8],disc:[1,5,8],stock:[1,5,8]}
+// Single items cut from the existing sheets: [file, sheet width, height, crop, outline].
+const flyers={
+ n:['neon-energy-cells',2288,1088,'133 462 124 238','M150 466H240L254 500V660L240 694H150L136 660V500Z'],
+ g:['gold-coins',2048,1152,'128 832 98 98','M136 880A40 41 0 1 1 218 880A40 41 0 1 1 136 880Z'],
+ food:['assets/supplies-qty',1792,1344,'122 140 302 304','M132 185Q273 108 415 185V395Q273 480 132 395Z'],
+ disc:['assets/supplies-qty',1792,1344,'58 580 420 245','M63 700A205 112 0 0 1 473 700A205 118 0 0 1 63 700Z'],
+ stock:['assets/supplies-qty',1792,1344,'168 912 184 396','M205 922H312L316 980L349 1030V1290L320 1304H200L173 1290V1030L204 980Z']}
+function flyer(key){
+ const [file,w,h,box,outline]=flyers[key]
+ return `<svg viewBox="${box}"><clipPath id="flyer"><path d="${outline}"/></clipPath><image clip-path="url(#flyer)" width="${w}" height="${h}" href="design/${file}.webp"/></svg>`
+}
+async function fly(key,index,before){
+ const amount=cfg.packs[key][index][0],count=swarm[key][index],{gather,spread,hold,gap,travel,size}=flight
+ const middle=r=>[r.left+r.width/2-size/2,r.top+r.height/2-size/2]
+ const header=$(key==='n'?'header .mint':'header .gold')
+ const total=payment[key]==='g'?$('#own-'+key):header
+ const write=v=>total.textContent=total===header?(key==='g'?'◈ ':'◆ ')+fmt(v)+(key==='g'?' G':' N'):fmt(v)
+ const [fromX,fromY]=middle($('[data-a='+key+index+']').getBoundingClientRect()),[toX,toY]=middle(header.getBoundingClientRect())
+ const layer=document.createElement('div')
+ layer.className='flight';layer.setAttribute('aria-hidden','true')
+ layer.innerHTML=('<i><u>'+flyer(key)+'</u></i>').repeat(count)
+ write(before);document.body.append(layer)
+ await Promise.all([...layer.children].map(async(item,i)=>{
+  // Sunflower spacing keeps the cluster tight without stacking items exactly.
+  const angle=i*2.4,radius=count>1?21*Math.sqrt(i+.4):0,inner=item.firstChild
+  const x=innerWidth/2-size/2+radius*Math.cos(angle),y=innerHeight*.45-size/2+radius*Math.sin(angle)
+  item.style.zIndex=count-i
+  const start={duration:gather,delay:i*spread,easing:'ease-out',fill:'both'}
+  item.animate([{transform:`translateX(${fromX}px)`},{transform:`translateX(${x}px)`}],start)
+  inner.animate([{transform:`translateY(${fromY}px) scale(.4)`,opacity:0},{transform:`translateY(${y}px) scale(1)`,opacity:1}],start)
+  // Both axes decelerate. The vertical one does so harder, which bends the path into a soft arc.
+  const leave={duration:travel,delay:gather+(count-1)*spread+hold+i*gap,fill:'forwards'}
+  item.animate([{transform:`translateX(${x}px)`},{transform:`translateX(${toX}px)`}],{...leave,easing:'cubic-bezier(.3,.55,.35,1)'})
+  await inner.animate([{transform:`translateY(${y}px) scale(1)`},{transform:`translateY(${toY}px) scale(.3)`}],{...leave,easing:'cubic-bezier(.12,.6,.3,1)'}).finished
+  item.remove()
+  write(before+Math.round(amount*(i+1)/count))
+  header.animate([{filter:'brightness(1.5)'},{filter:'none'}],160)
+ }))
+ layer.remove()
+}
 async function purchased(key,index,before){
  const [amount,price]=cfg.packs[key][index]
  const label=goods[key]
  render()
- if(key==='g'||key==='n'){
-  busy=true
-  const counter=$(key==='g'?'header .gold':'header .mint')
-  const start=performance.now()
-  const symbol=key==='g'?'◈ ':'◆ ',unit=key==='g'?' G':' N'
-  counter.animate([{transform:'scale(1)'},{transform:'scale(1.1)',background:'#207361'},{transform:'scale(1)'}],750)
-  await new Promise(resolve=>{
-   function frame(now){
-    const t=Math.min(1,Math.max(0,(now-start)/750))
-    counter.textContent=symbol+fmt(before+Math.round(amount*(1-(1-t)**3)))+unit
-    if(t<1)requestAnimationFrame(frame)
-    else resolve()
-   }
-   requestAnimationFrame(frame)
-  })
-  busy=false
- }
- receipt('購買成功','<strong>+'+fmt(amount)+' '+label+'</strong>'+
-  row('花費','<b>'+cost(key,price)+'</b>')+
-  row(payment[key]?'剩餘 '+goods[payment[key]]:'付款方式','<b>'+(payment[key]?fmt(c[payment[key]]):'模擬購買，未扣款')+'</b>')+
-  row('目前持有 '+label,'<b>'+fmt(c[key])+'</b>'))
+ busy=true
+ try{await fly(key,index,before)}finally{busy=false}
+ receipt('PURCHASE COMPLETE','<strong>+'+fmt(amount)+' '+label+'</strong>'+
+  row('Cost','<b>'+cost(key,price)+'</b>')+
+  row(payment[key]?goods[payment[key]]+' left':'Payment','<b>'+(payment[key]?fmt(c[payment[key]]):'Simulated, not charged')+'</b>')+
+  row(label+' owned','<b>'+fmt(c[key])+'</b>'),'CONFIRM')
 }
 const tile=i=>'<b class="s'+i+'">'+symbols[i]+'</b>'
 const initial=Array.from({length:20},(_,i)=>i%6)
@@ -648,7 +689,7 @@ document.onclick=e=>{
  case 'n':case 'g':case 'food':case 'disc':case 'stock':{
   if(!num)return interact(a,i,d)
   const before=c[a]
-  if(!purchase(c,a,i))return note('餘額不足')
+  if(!purchase(c,a,i))return note('Not enough '+goods[payment[a]])
   return purchased(a,i,before)
  }
  case 'claim':if(claim(c))note('+100,000 G · +3 N · +1 Food · +1 Disc');break
