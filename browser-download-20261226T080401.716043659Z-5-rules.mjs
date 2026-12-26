@@ -1,0 +1,246 @@
+export const types=['INFERNO','VOLT','ONYX','RUSH','GHOST']
+export const skills=['速度','耐力','敏捷','爆發','智慧']
+export const tracks=[
+ ['霓虹碼頭',150,[35,5,5,50,5],'柏油直線'],
+ ['鋼廠環道',300,[40,15,25,10,10],'鋼板環道'],
+ ['赤土峽谷',450,[10,15,45,10,20],'紅土連彎'],
+ ['高地牧場',600,[10,50,15,20,5],'草地爬坡'],
+ ['荒漠迴廊',800,[5,35,15,5,40],'沙地髮夾彎']]
+export const traits=['好勝','黏人','傲嬌','膽小','好奇']
+export const pick=n=>Math.floor(Math.random()*n)
+// 003 測試值。機率單位為百分點，保底採合格星等的相對權重。
+export const cfg={
+ rates:[55,28,12,4,1],prices:{single:15,target:30,ten:135},
+ batch:10,batchMin:3,pity:50,pityMin:4,legacy:3,roster:25,
+ start:[3600,2800],step:[900,700],cap:9999,limits:[8000,8500,9000,9500,9999],
+ growth:[50,30,15,5,0],volatility:[.18,.15,.12,.09,.06],
+ temperament:[1.15,.9,1,1.2,.95],bondDamping:.003,good:.04,
+ underdog:2,chance:.15,bondChance:.0015,burst:1400,late:.68,
+ partPrice:5,partGain:100,maxLevel:5,
+ // 004 測試值：各列為入帳量、售價、標籤。美元只作模擬。
+ packs:{
+  n:[[15,.99,'首購推薦'],[80,4.99,'+7%'],[170,9.99,'+13%'],[360,19.99,'+20% POPULAR'],[950,49.99,'+27%'],[2000,99.99,'+33% BEST VALUE']],
+  g:[[50000,5,''],[220000,20,'+10%'],[600000,50,'+20%'],[1300000,100,'+30%'],[4200000,300,'+40% POPULAR'],[9000000,600,'+50% BEST VALUE']],
+  food:[[1,3000],[5,12000],[15,30000]],
+  disc:[[1,3000],[5,12000],[15,30000]],
+  stock:[[1,8000],[5,32000],[15,80000]]
+ }
+}
+export const goods={n:'NEON',g:'G',food:'罐頭',disc:'飛盤',stock:'BOOST'}
+export const payment={n:null,g:'n',food:'g',disc:'g',stock:'g'}
+export function purchase(c,key,index){
+ const pack=cfg.packs[key]?.[index]
+ if(!Array.isArray(pack))return false
+ const [amount,price]=pack,currency=payment[key]
+ if(currency&&c[currency]<price)return false
+ if(currency)c[currency]-=price
+ c[key]+=amount
+ return true
+}
+export function starsFor(rng=Math.random,min=1){
+ const weights=cfg.rates.slice(min-1)
+ let v=rng()*weights.reduce((a,b)=>a+b)
+ for(const [i,w] of weights.entries())if((v-=w)<0)return min+i
+ return cfg.rates.length
+}
+export const limit=d=>cfg.limits[d.stars-1]
+export function migrate(c){
+ // Older clients queued supplies. Credit inventory once, before the first save.
+ if(c.pendingSupplies){
+  const pending=c.pendingSupplies
+  const add=(key,amount)=>{
+   if(['food','disc','stock'].includes(key)&&Number.isSafeInteger(amount)&&amount>0)
+    c[key]=(c[key]??0)+amount
+  }
+  for(const entry of Array.isArray(pending)?pending:[pending]){
+   if(!entry)continue
+   if(entry.key||entry.type||entry.item)add(entry.key??entry.type??entry.item,entry.amount??entry.qty??entry.quantity??entry.count)
+   else for(const [key,value] of Object.entries(entry))add(key,value)
+  }
+  delete c.pendingSupplies
+ }
+ c.trainer??={name:'訓狗師',avatar:0,joined:c.joined??null}
+ c.seasons??=c.history.filter(h=>h.k===2)
+ c.draws??=0
+ for(const d of c.dogs){
+  if(d.wins==null&&d.runs)d.legacyRuns=d.runs
+  d.wins??=0;d.stars??=cfg.legacy
+  d.stage=d.stars
+  d.commands[3]??=0
+  // Older saves retain wins and only the latest complete finish.
+  const last=c.last?.id===d.id?c.last:null
+  d.podiums??=Math.min(d.runs,d.wins+Number(last?.rank===2||last?.rank===3))
+  d.course??={}
+  d.monthTop??=0
+ }
+ return c
+}
+export function dog(id,type=pick(types.length),seed=pick(2**30),stars=starsFor(()=>seed/2**30)){
+ return {id,type,seed,trait:seed%5,breed:(seed>>4)%3,stars,stage:stars,
+ stats:skills.map((_,i)=>{const j=i===type?0:1;return cfg.start[j]+(stars-1)*cfg.step[j]}),levels:skills.map(()=>1),left:4500,fg:0,bond:0,
+ commands:[0,0,0,0],course:{},podiums:0,monthTop:0,pts:[0,0,0],runs:0,wins:0,ice:false}
+}
+export function calendar(now=Date.now()){
+ const t=now+28800000,d=new Date(t),mid=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())
+ const ends=[mid+86400000,mid+(7-(d.getUTCDay()+6)%7)*86400000,Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)]
+ return {ends,left:ends.map(e=>e-t),weekend:[0,6].includes(d.getUTCDay())}
+}
+export const fresh=()=>({trainer:{name:"訓狗師",avatar:0,joined:Date.now()},seasons:[],draws:0,g:20000,n:30,food:5,disc:5,stock:12,dogs:[dog(7)],id:7,ends:calendar().ends,history:[]})
+export const active=c=>c.dogs.filter(d=>!d.ice)
+export function recruit(c,mode,type,rng=Math.random){
+ const price=cfg.prices[mode]
+ if(!price||c.n<price||(mode==='target'&&!types[type]))return false
+ const count=mode==='ten'?cfg.batch:1
+ let slots=cfg.roster-active(c).length
+ const dogs=[]
+ for(let i=0;i<count;i++){
+  const pity=(c.draws+i+1)%cfg.pity===0
+  const last=count===cfg.batch&&i===count-1&&!dogs.some(d=>d.stars>=cfg.batchMin)
+  const stars=starsFor(rng,pity?cfg.pityMin:last?cfg.batchMin:1)
+  const kind=mode==='target'?type:Math.floor(rng()*types.length)
+  const d=dog(c.dogs.length+7+i,kind,Math.floor(rng()*2**30),stars)
+  d.ice=slots--<=0
+  dogs.push(d)
+ }
+ c.draws+=count;c.n-=price;c.dogs.push(...dogs)
+ return dogs
+}
+export function buy(c,type){
+ return recruit(c,type===undefined?'single':'target',type)?.[0]||false
+}
+export function upgrade(c,d,i){
+ const cost=d.levels[i]*cfg.partPrice
+ if(d.ice||!cost||c.n<cost||d.levels[i]>=cfg.maxLevel||d.stats[i]>=cfg.cap)return false
+ c.n-=cost;d.levels[i]++
+ d.stats[i]=Math.min(cfg.cap,d.stats[i]+cfg.partGain)
+ return true
+}
+export function board(c,k){
+ const rows=Array.from({length:100},(_,i)=>({
+ name:['RUST','NORTH','DELTA','IRON','DUST'][i%5]+(101+i),
+ dog:dog(i+101,(i+2)%5,(i+31)*97123),
+ pt:Math.round((80+48000*((100-i)/100)**2.4)/[30,4,1][k])}))
+ const best=c.dogs.reduce((a,b)=>a.pts[k]>=b.pts[k]?a:b)
+ rows.push({name:'你',dog:k===2?c.dogs.find(d=>d.id===c.id)??best:best,pt:c.dogs.reduce((s,d)=>s+d.pts[k],0),me:true})
+ return rows.sort((a,b)=>b.pt-a.pt)
+}
+export function settle(c,cal=calendar()){
+ cal.ends.forEach((end,k)=>{
+  if(end<=c.ends[k])return
+  const rank=1+board(c,k).findIndex(r=>r.me)
+  let n=0,g=0
+  if(k===2)[,n,g]=[[1,300,300000],[5,150,150000],[25,75,100000],[50,40,75000],[100,15,50000],[101,0,0]].find(r=>r[0]>=rank)
+  if(k===1&&rank<=100)n=rank<=10?10:3
+  c.n+=n;c.g+=g
+  const record={k,rank,n,g,end:c.ends[k]}
+  if(k===2){
+   record.top=c.dogs.reduce((sum,d)=>sum+(d.monthTop||0),0)
+   c.seasons.unshift(record)
+   for(const d of c.dogs){d.course={};d.monthTop=0}
+  }
+  c.history.unshift(record)
+  c.history.length=Math.min(30,c.history.length)
+  c.dogs.forEach(d=>d.pts[k]=0)
+  c.ends[k]=end
+ })
+}
+export function claim(c){
+ if(c.claim===c.ends[0])return false
+ c.claim=c.ends[0];c.g+=100000;c.n+=3;c.food++;c.disc++
+ return true
+}
+export function spin(c,d,bet,target,boost,free=false,rng=Math.random){
+ if(d.stats.every(v=>v>=limit(d))&&!free)return
+ const power=!free&&boost&&c.stock>0
+ if(!free){
+  if(!d.left||c.g<bet*1000)return
+  c.g-=bet*1000;d.left--
+  if(power)c.stock--
+ }
+ const cells=Array.from({length:free?25:20},()=>!free&&rng()<.036?5:
+  target>=0&&rng()<.2?target:Math.floor(rng()*5))
+ const gains=d.stats.map((v,i)=>{
+  const h=cells.filter(x=>x===i).length
+  return Math.min(Math.max(0,limit(d)-v),Math.round((1+cfg.growth[d.stars-1]/100)*h*.23*bet**.52*(power?2:1)*(1+d.bond/1000)*(free?1.15:1)*(h>=7?1.5:1)))
+ })
+ d.stats=d.stats.map((v,i)=>v+gains[i])
+ d.fg+=cells.filter(x=>x===5).length
+ const extra=d.fg>=10?10:0
+ if(extra)d.fg-=10
+ return {cells,gains,extra,free}
+}
+export function condition(d,rng){
+ const spread=cfg.volatility[d.stars-1]*cfg.temperament[d.trait]*(1-cfg.bondDamping*d.bond)
+ const delta=(2*rng()-1)*spread
+ return {factor:1+delta,label:delta>cfg.good?'狀態絕佳':delta< -cfg.good?'有點緊張':'發揮穩定'}
+}
+export function race(c,d,i,cal=calendar(),rng=Math.random,opponents=[dog(31,0,31),dog(32,1,32),dog(33,2,33)]){
+ const venue=typeof i==='object'?i:null
+ if(venue)i=venue.difficulty
+ const fee=venue?.fee??(2+i)*1000
+ const weights=venue?.weights??tracks[i][2]
+ if(d.ice||c.g<fee)return
+ const strength=d.stats.reduce((s,v,j)=>s+v*weights[j]/100,0)
+ const states=[d,...opponents].map(p=>condition(p,rng))
+ const scores=[strength,4200+450*i,5100+420*i,5900+400*i].map((v,j)=>v*states[j].factor+rng()*2600)
+ const behind=scores.some(v=>v>scores[0])
+ const burst=behind&&d.stars<=cfg.underdog&&rng()<cfg.chance+d.bond*cfg.bondChance
+ if(burst)scores[0]+=cfg.burst
+ const rank=1+scores.filter(v=>v>scores[0]).length
+ const pt=[100,65,35,10][rank-1],prize=fee*(4-rank)/2
+ c.g+=prize-fee;d.runs++;if(rank===1)d.wins++
+ if(rank<=3){d.podiums++;d.monthTop++}
+ const course=venue?.id??String(i)
+ d.course[course]=(d.course[course]??0)+pt
+ d.pts=d.pts.map((p,k)=>p+pt*(k===1&&cal.weekend?2:1))
+ return c.last={venue,states,burst,rank,pt,prize,fee,scores,i,id:d.id,weekly:pt*(cal.weekend?2:1)}
+}
+
+export const total=d=>d.stats.reduce((sum,x)=>sum+x,0)
+export const power=c=>active(c).map(total).sort((a,b)=>b-a).slice(0,5).reduce((s,v)=>s+v,0)
+export const racer=c=>active(c).find(p=>p.id===c.racer)??c.dogs.find(p=>p.id===c.id)
+export function roster(c,{ice=false,type=-1,star=0,sort=0}={}){
+ const priority=p=>p.id===c.id?0:p.id===racer(c).id?1:2
+ const strength=(a,b)=>total(b)-total(a)
+ const stars=(a,b)=>b.stars-a.stars||strength(a,b)
+ const order=[(a,b)=>b.pts[2]-a.pts[2]||priority(a)-priority(b)||stars(a,b),stars,strength,
+  (a,b)=>a.type-b.type||stars(a,b),(a,b)=>b.id-a.id,(a,b)=>b.bond-a.bond]
+ return c.dogs.filter(p=>!!p.ice===ice&&(!star||p.stars===star)&&(type<0||p.type===type)).sort(order[sort])
+}
+export function freeze(c,d){
+ const team=active(c)
+ if(d.ice?team.length>=cfg.roster:team.length<=1)return false
+ d.ice=!d.ice
+ if(d.ice&&d.id===c.id)c.id=active(c)[0].id
+ if(d.ice&&d.id===c.racer)delete c.racer
+ return true
+}
+
+// 007: presentation and recorded results only. Command practice does not affect races.
+export function displayAfterSwipe(c,delta){
+ const live=active(c),index=live.findIndex(p=>p.id===c.id)
+ return live[(index+Math.sign(delta)+live.length)%live.length]?.id??c.id
+}
+export function visibleRank(rows){
+ const rank=1+rows.findIndex(row=>row.me)
+ return rank>0&&rank<=100?rank:null
+}
+export function reaction(d,roll=Math.random()){
+ const affinity=d.bond/100
+ const attention=Math.min(1,affinity+(1-affinity)/cfg.temperament[d.trait]*.35)
+ if(d.bond>=80)return {kind:'come',ms:350+60*d.trait}
+ if(d.bond<40&&roll>attention)return {kind:'distracted',ms:1600}
+ return {kind:d.bond<40?'slow':'come',ms:Math.round((1.8-1.5*affinity)*1000*cfg.temperament[d.trait])}
+}
+export function mood(d,today){
+ if(d.lastContact!==today)return d.bond>=40?'♡ 想你了':'☁ 觀望中'
+ return d.bond>=80?'♥ 興高采烈':d.bond>=40?'♥ 開心':'♡ 放鬆'
+}
+export function trainerStats(c){
+ const sum=key=>c.dogs.reduce((s,d)=>s+(d[key]||0),0)
+ const runs=sum('runs'),wins=sum('wins'),podiums=sum('podiums')
+ return {runs,wins,podiums,winRate:runs?wins*100/runs:0,topRate:runs?podiums*100/runs:0}
+}
+export function courseBoard(c,id){
+ return c.dogs.filter(d=>d.course?.[id]>0).sort((a,b)=>b.course[id]-a.course[id])
+}
