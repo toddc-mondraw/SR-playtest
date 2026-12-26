@@ -1,3 +1,4 @@
+import {newLog} from './bond.mjs'
 export const types=['INFERNO','VOLT','ONYX','RUSH','GHOST']
 export const skills=['速度','耐力','敏捷','爆發','智慧']
 export const tracks=[
@@ -6,6 +7,7 @@ export const tracks=[
  ['赤土峽谷',450,[10,15,45,10,20],'紅土連彎'],
  ['高地牧場',600,[10,50,15,20,5],'草地爬坡'],
  ['荒漠迴廊',800,[5,35,15,5,40],'沙地髮夾彎']]
+// Internal temperament names. 013: never show these in the UI.
 export const traits=['好勝','黏人','傲嬌','膽小','好奇']
 export const pick=n=>Math.floor(Math.random()*n)
 // 003 測試值。機率單位為百分點，保底採合格星等的相對權重。
@@ -67,6 +69,7 @@ export function migrate(c){
   d.wins??=0;d.stars??=cfg.legacy
   d.stage=d.stars
   d.commands[3]??=0
+  d.log={...newLog(),...d.log}
   // Older saves retain wins and only the latest complete finish.
   const last=c.last?.id===d.id?c.last:null
   d.podiums??=Math.min(d.runs,d.wins+Number(last?.rank===2||last?.rank===3))
@@ -78,7 +81,7 @@ export function migrate(c){
 export function dog(id,type=pick(types.length),seed=pick(2**30),stars=starsFor(()=>seed/2**30)){
  return {id,type,seed,trait:seed%5,breed:(seed>>4)%3,stars,stage:stars,
  stats:skills.map((_,i)=>{const j=i===type?0:1;return cfg.start[j]+(stars-1)*cfg.step[j]}),levels:skills.map(()=>1),left:4500,fg:0,bond:0,
- commands:[0,0,0,0],course:{},podiums:0,monthTop:0,pts:[0,0,0],runs:0,wins:0,ice:false}
+ commands:[0,0,0,0],log:newLog(),course:{},podiums:0,monthTop:0,pts:[0,0,0],runs:0,wins:0,ice:false}
 }
 export function calendar(now=Date.now()){
  const t=now+28800000,d=new Date(t),mid=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())
