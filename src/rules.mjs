@@ -46,7 +46,11 @@ export function starsFor(rng=Math.random,min=1){
  return cfg.rates.length
 }
 export const limit=d=>cfg.limits[d.stars-1]
+// 014: home bases are Garage, Pit and Barn. One is drawn per save and then stays.
+export const bases=['a','b','c']
+export const drawBase=(rng=Math.random)=>bases[Math.floor(rng()*bases.length)]
 export function migrate(c){
+ if(!bases.includes(c.homeBase))c.homeBase=drawBase()
  // Older clients queued supplies. Credit inventory once, before the first save.
  if(c.pendingSupplies){
   const pending=c.pendingSupplies
@@ -88,7 +92,7 @@ export function calendar(now=Date.now()){
  const ends=[mid+86400000,mid+(7-(d.getUTCDay()+6)%7)*86400000,Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)]
  return {ends,left:ends.map(e=>e-t),weekend:[0,6].includes(d.getUTCDay())}
 }
-export const fresh=()=>({trainer:{name:"訓狗師",avatar:0,joined:Date.now()},seasons:[],draws:0,g:20000,n:30,food:5,disc:5,stock:12,dogs:[dog(7)],id:7,ends:calendar().ends,history:[]})
+export const fresh=()=>({homeBase:drawBase(),trainer:{name:"訓狗師",avatar:0,joined:Date.now()},seasons:[],draws:0,g:20000,n:30,food:5,disc:5,stock:12,dogs:[dog(7)],id:7,ends:calendar().ends,history:[]})
 export const active=c=>c.dogs.filter(d=>!d.ice)
 export function recruit(c,mode,type,rng=Math.random){
  const price=cfg.prices[mode]

@@ -265,7 +265,7 @@ header{position:sticky;top:0;background:#13191bf7;z-index:6}
 @keyframes trot{from{transform:rotate(-1.5deg)}to{transform:translateY(-3%) rotate(1.5deg)}}
 
 /* 011 • home page after the v3 concept: gunmetal, race orange, hard chamfers, no rounded corners. Home only. */
-body:has(.pit){--hot:#ff4b1f;--steel:#8296a5;--rim:linear-gradient(#5d6b76,#333c44);--face:linear-gradient(135deg,#1b1f23,#0c0e10 70%);--top:118px;--stage:clamp(178px,min(44dvh,100dvh - 500px - env(safe-area-inset-bottom)),420px);background:#090a0c;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body:has(.pit){--hot:#ff4b1f;--steel:#8296a5;--rim:linear-gradient(#5d6b76,#333c44);--face:linear-gradient(135deg,#1b1f23,#0c0e10 70%);--top:118px;--stage:clamp(178px,min(44dvh,100dvh - 511px - env(safe-area-inset-bottom)),420px);background:#090a0c;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 body:has(.pit) :is(button,.receipt,output,.face,.member){border-radius:0}
 /* Chamfered box: the element paints the rim, its :before paints the face one pixel inside */
 body:has(.pit) header button,.mast .season,.frame,.pit .tool,.interact,.plate,.info,.leading,.train{--cut:9px;position:relative;isolation:isolate;border:0;box-shadow:none;background:var(--rim);clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
@@ -286,11 +286,13 @@ body:has(.pit) header button:after{content:'+';margin-left:8px;color:var(--hot);
 .season span{margin-top:3px;font:italic 700 11px Arial;color:#b9c7d1}
 .season strong{margin-right:3px;font-size:15px;color:var(--hot)}
 
-.pit{height:calc(var(--stage) + var(--top));margin-top:calc(var(--top)*-1);background:radial-gradient(ellipse 85% 60% at 50% 66%,transparent 25%,#050607c7 100%),linear-gradient(#07080a99,transparent 45% 82%,#090a0c),linear-gradient(#30363be6,#30363be6),linear-gradient(#0506074d,#0506074d),url(../design/007-garage.webp) 50% 100%/auto 112%;background-blend-mode:normal,normal,color,normal,normal}
-/* Angled work light falling onto the dog from the upper left */
-.pit:before{content:'';position:absolute;z-index:-1;inset:0 0 6%;background:radial-gradient(circle at 24% 84px,#fff 0 9px,#ffffff59 13px,transparent 34px),conic-gradient(from 134deg at 24% 78px,transparent 2deg,#dfe8ee4d 12deg,#f4f8fa99 21deg,#dfe8ee4d 31deg,transparent 43deg);mask-image:linear-gradient(#000 45%,#0009 78%,transparent);mix-blend-mode:screen;pointer-events:none}
-/* Lit ring with a contact shadow */
-.pit:after{inset:auto auto calc(var(--stage)*.02) 50%;width:86%;height:calc(var(--stage)*.18);translate:-50% 0;border-radius:50%;border:2px solid #ff6a3a;background:radial-gradient(ellipse 72% 46% at 50% 54%,#020203f0 25%,#0202038c 62%,transparent),radial-gradient(ellipse at center,#e8eef266,#9fb0bc33 62%,#ff4b1f26);box-shadow:0 0 12px #ff4b1f8c,inset 0 0 16px #ff4b1f4d}
+/* 014: each base sets its scenes and where its floor light sits, as a fraction of the picture height */
+[data-base=a]{--room:url(../design/assets/home-bg-a.webp);--yard:url(../design/assets/yard-bg-a.webp);--spot:.73}
+[data-base=b]{--room:url(../design/assets/home-bg-b.webp);--yard:url(../design/assets/yard-bg-b.webp);--spot:.6}
+[data-base=c]{--room:url(../design/assets/home-bg-c.webp);--yard:url(../design/assets/yard-bg-c.webp);--spot:.71}
+.pit{height:calc(var(--stage) + var(--top));margin-top:calc(var(--top)*-1);--tall:calc(min(100vw,430px)*2.111);background:linear-gradient(#07080a99,transparent 40% 92%,#090a0c),var(--room) 50% calc(var(--top) + var(--stage)*.9 - var(--tall)*var(--spot))/100% auto no-repeat}
+/* The scene supplies the light; the dog only adds a contact shadow */
+.pit:after{inset:auto auto calc(var(--stage)*.05) 50%;width:62%;height:calc(var(--stage)*.11);translate:-50% 0;background:radial-gradient(closest-side,#000c,#0006 60%,transparent)}
 .pit .displayDog{top:auto;bottom:max(28px,var(--stage)*.085);height:calc(var(--stage)*.8);translate:-50% 0}
 .pit .displayDog .dog{filter:brightness(1.05) contrast(1.05) drop-shadow(0 -1px 1px #e8f0f5b3) drop-shadow(0 5px 5px #000c)}
 .pit .rails{left:6px;top:calc(var(--top) + var(--stage)*.55);gap:8px}
@@ -318,19 +320,11 @@ body:has(.pit) header button:after{content:'+';margin-left:8px;color:var(--hot);
 .info .daily:disabled b{color:#7d8992}
 /* Analog instrument cluster */
 .meters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:7px;text-align:center}
-.meters>div{position:relative;--needle:#eef2f5}
-.meters .top{--needle:var(--hot)}
 .meters svg{display:block;width:100%;max-width:58px;margin:auto}
-.meters .bezel{fill:#0a0c0e;stroke:#6d7c88;stroke-width:2}
-.meters .top .bezel{stroke:var(--hot)}
-.meters .dial{fill:#14181b;stroke:#000;stroke-width:1}
-.meters path{fill:none;stroke:#8296a5;stroke-width:1}
-.meters .major{stroke:#eef2f5;stroke-width:1.8}
-.meters .redline{stroke:#ff4b1f;stroke-width:3.5}
-.meters .needle{fill:var(--needle);stroke:none;filter:drop-shadow(0 1px 1px #000)}
-.meters .hub{fill:#2a3137;stroke:#8296a5;stroke-width:1.2}
-.meters b{position:absolute;left:0;bottom:19px;width:100%;font:italic 900 11px/12px Arial;letter-spacing:-.2px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
-.meters .top b{color:var(--hot)}
+.meters svg{overflow:visible}
+.meters .accent{fill:none;stroke:var(--hot);stroke-width:15;filter:drop-shadow(0 0 24px var(--hot))}
+.meters b{position:relative;display:block;width:max-content;min-width:40px;margin:-4px auto 0;padding:0 5px;background:#0b0d0f;border-top:1px solid #6d7c88;font:italic 900 12px/14px Arial;letter-spacing:-.2px;color:#fff}
+.meters .top b{border-color:var(--hot);color:var(--hot)}
 .meters small{margin-top:2px;font-size:10px;line-height:12px;font-weight:700;text-transform:uppercase;letter-spacing:0;color:#aebcc7}
 main:has(.pit) .leading{display:flex;align-items:center;gap:6px;width:calc(100% + 8px);height:36px;min-height:36px;margin:6px -4px 0;padding:0 13px;color:#aebcc7;font:italic 700 12px Arial}
 .leading em{color:var(--hot);font-weight:900}
@@ -359,7 +353,7 @@ body:has(.pit) .receipt .gold{color:var(--hot)}
 body:has(.pit) .receipt h2:before{background:var(--hot)}
 body:has(.pit) .receipt .marked{border-color:var(--hot)}
 body:has(.pit) output:not(:empty){background:#eef2f5;border-left:4px solid var(--hot)}
-@media(max-height:760px){body:has(.pit){--stage:clamp(178px,100dvh - 489px - env(safe-area-inset-bottom),420px)}.meters svg{max-width:44px}.meters b{bottom:16px;font-size:9px;line-height:10px}.pit .rails{top:calc(var(--top) + var(--stage)*.33)}}
+@media(max-height:760px){body:has(.pit){--stage:clamp(167px,100dvh - 500px - env(safe-area-inset-bottom),420px)}.meters svg{max-width:44px}.pit .rails{top:calc(var(--top) + var(--stage)*.26)}}
 
 /* 012 • shop: hard chamfers, gunmetal and race orange. Rim on the element, face on its :before, as on the home page. */
 body.hard{--hot:#ff4b1f;--steel:#8296a5;--rim:linear-gradient(#5d6b76,#333c44);--face:linear-gradient(135deg,#1b1f23,#0c0e10 70%);background:#090a0c}
@@ -426,8 +420,8 @@ body.hard output:not(:empty){background:#eef2f5;border-left:4px solid var(--hot)
 .hard .cut.on,.hard .cut.primary{--rim:linear-gradient(#ff9a72,var(--hot));--face:linear-gradient(100deg,#5c1507,#d93410)}
 body:has(.yardstage){padding-bottom:0}
 .yardstage{position:relative;height:calc(100dvh - 104px - env(safe-area-inset-bottom));min-height:440px;margin:0 -14px;overflow:hidden;background:#090a0c}
-.field{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;cursor:crosshair;overflow:hidden;background:linear-gradient(#0506078c,transparent 18% 72%,#050607d9),url(../design/assets/yard-bg-a.webp) center 70%/cover}
-.field:active{background:linear-gradient(#0506078c,transparent 18% 72%,#050607d9),url(../design/assets/yard-bg-a.webp) center 70%/cover}
+.field{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;cursor:crosshair;overflow:hidden;background:linear-gradient(#0506078c,transparent 18% 72%,#050607d9),var(--yard) center 70%/cover}
+.field:active{background:linear-gradient(#0506078c,transparent 18% 72%,#050607d9),var(--yard) center 70%/cover}
 .field .actor{position:absolute;inset:auto;width:52%;height:auto;aspect-ratio:1;translate:-50% -100%;pointer-events:none}
 .rig{position:relative;height:100%;transform:scale(var(--depth));transform-origin:50% 100%}
 .rig .dog{position:relative;transform-origin:50% 100%;filter:drop-shadow(0 1px 1px #0008)}

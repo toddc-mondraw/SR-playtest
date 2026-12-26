@@ -90,12 +90,14 @@ const EN={
 const riderName=()=>c.trainer.name==='訓狗師'?'Rider':trainerName()
 const seasonEN=()=>new Date(c.ends[2]-28800001).toLocaleDateString('en-US',{timeZone:'Asia/Taipei',month:'short',year:'numeric'}).toUpperCase()
 // Analog dials: 240 degree sweep, zero at lower left, full scale is the stat cap.
-const dialArc='M10.35 44.5A25 25 0 1 1 53.65 44.5'
-const dialTicks=Array.from({length:21},(_,i)=>`<path class="${i%4?'':'major'}" transform="rotate(${i*12-120} 32 32)" d="M32 5V${i%4?8.5:12}"/>`).join('')
+// 014: photographed dials. Centres and the 0..max sweep are measured on gauge-faces.webp.
+const dials=[235,690,1144.5,1599.5,2054.5],sweepAngle=124
+// Only the red shaft is cut from gauge-needle.webp; the hub printed on each face covers its root.
+const shaft='<clipPath id="shaft"><path d="M797 218H803L819 500L835 970H761L779 500Z"/></clipPath>'
 function meters(d){
  return '<div class="meters">'+EN.skills.map((label,i)=>{
-  const angle=240*Math.min(1,d.stats[i]/cfg.cap)-120
-  return `<div class="${i===d.type?'top':''}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="bezel" cx="32" cy="32" r="30.5"/><circle class="dial" cx="32" cy="32" r="28.5"/><path class="redline" d="${dialArc}" pathLength="100" stroke-dasharray="0 80 20"/>${dialTicks}<path class="needle" transform="rotate(${angle.toFixed(1)} 32 32)" d="M30.2 37L31.4 9H32.6L33.8 37Z"/><circle class="hub" cx="32" cy="32" r="4"/></svg><b>${fmt(d.stats[i])}</b><small>${label}</small></div>`
+  const angle=sweepAngle*(2*Math.min(1,d.stats[i]/cfg.cap)-1),x=dials[i]
+  return `<div class="${i===d.type?'top':''}"><svg viewBox="${x-220} 326 440 440" aria-hidden="true">${i?'':shaft}<clipPath id="dial${i}"><circle cx="${x}" cy="546" r="219"/></clipPath><image clip-path="url(#dial${i})" width="2288" height="1088" href="design/assets/gauge-faces.webp"/>${i===d.type?`<circle class="accent" cx="${x}" cy="546" r="226"/>`:''}<g class="needle" transform="rotate(${angle.toFixed(1)} ${x} 546)"><image clip-path="url(#shaft)" transform="translate(${x} 546) scale(.28 .155) translate(-800 -1190)" width="1600" height="1600" href="design/assets/gauge-needle.webp"/></g></svg><b>${fmt(d.stats[i])}</b><small>${label}</small></div>`
  }).join('')+'</div>'
 }
 function home(d){
@@ -644,6 +646,7 @@ function render(){
  $('nav').innerHTML=[4,2,0,5,8].map(i=>btn(icon(i)+tabs[i],'tab'+i)).join('')
  $('nav [data-a=tab'+selected+']').setAttribute('aria-current','page')
  main.innerHTML=[home,yard,team,training,shop,eventPage,result,()=>btn('‹ 返回','back')+leaders(true),casino,detail,drawPage,received,trainer,ranking][page](current())
+ document.body.dataset.base=c.homeBase
  document.body.classList.toggle('hard',[1,4,9].includes(page))
  if(page===1){
   scene=stage($('.field'),body(current()),flyer('disc'),flyer('food'))
@@ -776,3 +779,5 @@ document.onclick=e=>{
  if(page!==old){scrollTo(0,0);$('output').textContent=''}
 }
 render();setInterval(tick,1000)
+// Fetch the matching yard early so stepping outside does not flash an empty scene.
+new Image().src='design/assets/yard-bg-'+c.homeBase+'.webp'
