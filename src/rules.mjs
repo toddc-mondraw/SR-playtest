@@ -19,6 +19,9 @@ export const cfg={
  temperament:[1.15,.9,1,1.2,.95],bondDamping:.003,good:.04,
  underdog:2,chance:.15,bondChance:.0015,burst:1400,late:.68,
  partPrice:5,partGain:100,maxLevel:5,
+ // 015: the slot is 3x5. Star odds and unit gains are scaled so an average spin still pays what the
+ // old 20-cell (paid) and 25-cell (free) reels paid; see tests/rules.mjs.
+ slot:{cells:15,star:.048,bonus:6,unit:.317,free:.48},boosts:[1,2,5,10],
  // 004 測試值：各列為入帳量、售價、標籤。美元只作模擬。
  packs:{
   n:[[15,.99,'FIRST BUY'],[80,4.99,'+7%'],[170,9.99,'+13%'],[360,19.99,'+20% POPULAR'],[950,49.99,'+27%'],[2000,99.99,'+33% BEST VALUE']],
@@ -156,19 +159,20 @@ export function claim(c){
  c.claim=c.ends[0];c.g+=100000;c.n+=3;c.food++;c.disc++
  return true
 }
-export function spin(c,d,bet,target,boost,free=false,rng=Math.random){
+// boost multiplies cost and gains. Any boost above 1 also uses one BOOST bottle, as before.
+export function spin(c,d,bet,target,boost=1,free=false,rng=Math.random){
  if(d.stats.every(v=>v>=limit(d))&&!free)return
- const power=!free&&boost&&c.stock>0
+ const times=free?1:boost,{cells:count,star,bonus,unit}=cfg.slot
  if(!free){
-  if(!d.left||c.g<bet*1000)return
-  c.g-=bet*1000;d.left--
-  if(power)c.stock--
+  if(!d.left||c.g<bet*1000*times||(times>1&&!c.stock))return
+  c.g-=bet*1000*times;d.left--
+  if(times>1)c.stock--
  }
- const cells=Array.from({length:free?25:20},()=>!free&&rng()<.036?5:
+ const cells=Array.from({length:count},()=>!free&&rng()<star?5:
   target>=0&&rng()<.2?target:Math.floor(rng()*5))
  const gains=d.stats.map((v,i)=>{
   const h=cells.filter(x=>x===i).length
-  return Math.min(Math.max(0,limit(d)-v),Math.round((1+cfg.growth[d.stars-1]/100)*h*.23*bet**.52*(power?2:1)*(1+d.bond/1000)*(free?1.15:1)*(h>=7?1.5:1)))
+  return Math.min(Math.max(0,limit(d)-v),Math.round((1+cfg.growth[d.stars-1]/100)*h*(free?cfg.slot.free:unit)*bet**.52*times*(1+d.bond/1000)*(h>=bonus?1.5:1)))
  })
  d.stats=d.stats.map((v,i)=>v+gains[i])
  d.fg+=cells.filter(x=>x===5).length

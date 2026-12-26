@@ -1,8 +1,12 @@
 import {cities,casinoRoll} from './cities.mjs'
-import {displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,types,skills,tracks,pick,dog,calendar,fresh,active,total,power,racer,roster,freeze,cfg,purchase,goods,payment,limit,migrate,recruit,upgrade,board,settle,claim,spin,race} from './rules.mjs'
+import {displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,types,tracks,pick,dog,calendar,fresh,active,total,power,racer,roster,freeze,cfg,purchase,goods,payment,limit,migrate,recruit,upgrade,board,settle,claim,spin,race} from './rules.mjs'
 import {hound,face,body} from './art.mjs'
 import {voice,notes,touch,likes,tier,spots,tug,tugHit,holds} from './bond.mjs'
 import {stage,scripts} from './yard.mjs'
+import {stageView,treadmill} from './gym.mjs'
+import {assemble,partner} from './sanctuary.mjs'
+// 015: one name, short form and symbol per stat across the whole app.
+const skills=['Speed','Stamina','Agility','Burst','Intelligence'],short=['SPD','STA','AGI','BST','INT']
 const $=s=>document.querySelector(s),key='sr-garage-v5'
 const c=migrate(JSON.parse(localStorage.getItem(key))||fresh())
 const main=$('main'),tabs=['HOME','YARD','TEAM','TRAIN','SHOP','RACE','','','CASINO'],periods=['日賽','週賽','月賽']
@@ -11,7 +15,7 @@ const name=d=>d.nickname?escapeName(d.nickname):types[d.type]+' #'+String(d.id).
 let visit
 const current=()=>c.dogs.find(d=>d.id===(([1,3].includes(page)&&visit)||c.id))
 const save=()=>localStorage.setItem(key,JSON.stringify(c))
-let page=0,period=2,track=0,bet=1,target=-1,boost=false,busy=false,stop=false,fast=false,lastSpin,timer
+let page=0,period=2,track=0,bet=1,target=-1,boost=1,boostOpen=false,busy=false,stop=false,fast=false,lastSpin,timer
 const icons=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 21C-8 9 7 -2 12 7C17 -2 32 9 12 21Z','M5 21V14L3 9L6 3L10 7L16 8L21 12L19 15H14L13 21Z','M3 8V16M6 5V19M18 5V19M21 8V16M6 12H18','M4 8H20L21 21H3ZM8 10V6Q12 -1 16 6V10']
 icons[5]='M4 22V3Q8 0 13 4T21 4V14Q17 17 13 14T4 13'
 icons[8]='M3 3H21V21H3ZM8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1'
@@ -28,25 +32,18 @@ function note(msg){
  clearTimeout(timer);$('output').textContent=msg
  timer=setTimeout(()=>$('output').textContent='',2600)
 }
+// 015: the same bar on every page. Pages may only change what lies behind it.
 function header(){
- const identity=page===4?btn(portrait(c.trainer.avatar)+'<b>'+riderName()+'</b>','trainer','shopTrainer'):page===0?'':'<b>STEEL <em>RACERS</em></b>'
- $('header').innerHTML=identity+btn('◈ '+fmt(c.g)+' G','tab4','gold')+btn('◆ '+fmt(c.n)+' N','tab4','mint')
+ $('header').innerHTML=btn('<span class="frame">'+portrait(c.trainer.avatar)+'</span><b>'+riderName()+'</b>','trainer','identity')+
+  btn('◈ '+fmt(c.g)+' G','tab4','gold')+btn('◆ '+fmt(c.n)+' N','tab4','mint')
 }
-function gauge(d,labels=skills){
- return '<div class="gauges">'+labels.map((v,i)=>{
- const pct=d.stats[i]/cfg.cap
- return `<div><svg viewBox="0 0 64 40"><path d="M5 34A27 27 0 0 1 59 34" pathLength="100" stroke="#405153" stroke-width="7" fill="none"/>
- <path d="M5 34A27 27 0 0 1 59 34" pathLength="100" stroke="#ffb358" stroke-dasharray="${100*pct} 100" stroke-width="7" fill="none"/>
- <path d="M5 34A27 27 0 0 1 59 34" stroke="#151e20" stroke-width="8" fill="none" stroke-dasharray="1 4.3"/>
- <path transform="rotate(${180*pct} 32 34)" fill="#fff3d7" d="M7 34L34 31V37Z"/><circle cx="32" cy="34" r="4" fill="#e6efec"/></svg><b>${fmt(d.stats[i])}</b>${v}</div>`
- }).join('')+'</div>'+(labels===skills?'<small>五維能力　刻度 100% ＝ 9,999 點</small>':'')
-}
+const sym=i=>'<i class="sym" style="--i:'+i+'"></i>'
 function profile(d){
- return `<div class="profile"><b>${name(d)}</b>　${skills[d.type]}型 · M${d.stage}　<span>♥ ${d.bond}</span></div>`
+ return `<div class="profile"><b>${name(d)}</b>　${skills[d.type].toUpperCase()} · M${d.stage}　<span>♥ ${d.bond}</span></div>`
 }
 function leaders(full=false){
  const rows=board(c,period),me=rows.findIndex(r=>r.me)
- const line=(r,i)=>`<div class="leader ${r.me?'you':''}"><strong>${i+1}</strong>${face(r.dog)}<div>${r.me?trainerName():r.name}<small>${name(r.dog)} · ${r.dog.stars}★ · ${skills[r.dog.type]}</small></div><b>${fmt(r.pt)} PT</b></div>`
+ const line=(r,i)=>`<div class="leader ${r.me?'you':''}"><strong>${i+1}</strong>${face(r.dog)}<div>${r.me?trainerName():r.name}<small>${name(r.dog)} · ${r.dog.stars}★ · ${short[r.dog.type]}</small></div><b>${fmt(r.pt)} PT</b></div>`
  return title(periods[period]+'領先榜','● 本機模擬')+'<section>'+rows.slice(0,full?100:5).map(line).join('')+(full||me<5||me>=100?'':line(rows[me],me))+(full?'':btn('查看完整榜單 →','rank','wide'))+'</section>'
 }
 const trainerName=()=>escapeName(c.trainer.name)
@@ -83,36 +80,47 @@ const toolsPath=[
  'M10 3H14L15 6L18 5L20 8L18 11V13L20 16L18 19L15 18L14 21H10L9 18L6 19L4 16L6 13V11L4 8L6 5L9 6ZM12 9L15 12L12 15L9 12Z']
 // 011: the home page is English only. Other pages keep their copy until their own batch.
 const EN={
- skills:['Speed','Stamina','Agility','Burst','Smart'],
  moods:{'♡ 想你了':'Misses you','☁ 觀望中':'Watching','♥ 興高采烈':'Thrilled','♥ 開心':'Happy','♡ 放鬆':'Relaxed'},
  replies:['Paws the ground, ready to go!','Rests its chin on your hand.','Looks away, but the tail keeps wagging.','Takes a careful sniff and relaxes.','Tilts its head and circles you.']}
 // The default trainer name is stored in Chinese. Translate it for display only, never in the save.
 const riderName=()=>c.trainer.name==='訓狗師'?'Rider':trainerName()
 const seasonEN=()=>new Date(c.ends[2]-28800001).toLocaleDateString('en-US',{timeZone:'Asia/Taipei',month:'short',year:'numeric'}).toUpperCase()
 // Analog dials: 240 degree sweep, zero at lower left, full scale is the stat cap.
-// 014: photographed dials. Centres and the 0..max sweep are measured on gauge-faces.webp.
-const dials=[235,690,1144.5,1599.5,2054.5],sweepAngle=124
+// 014: photographed dials. Centres and the 0..max sweep are measured on gauge-faces-v3.webp.
+// The faces are slightly tall ellipses, so each one is widened back to a circle before the needle is placed.
+const dials=[243,696.5,1147.5,1593.5,2048.5],sweepAngle=120.5
 // Only the red shaft is cut from gauge-needle.webp; the hub printed on each face covers its root.
-const shaft='<clipPath id="shaft"><path d="M797 218H803L819 500L835 970H761L779 500Z"/></clipPath>'
+const shaft='<clipPath id="shaft"><path d="M797 218H803L819 500L831 845H765L779 500Z"/></clipPath>'
 function meters(d){
- return '<div class="meters">'+EN.skills.map((label,i)=>{
+ return '<div class="meters">'+btn('i','stats','about').replace('>i<',' aria-label="About the five stats">i<')+skills.map((label,i)=>{
   const angle=sweepAngle*(2*Math.min(1,d.stats[i]/cfg.cap)-1),x=dials[i]
-  return `<div class="${i===d.type?'top':''}"><svg viewBox="${x-220} 326 440 440" aria-hidden="true">${i?'':shaft}<clipPath id="dial${i}"><circle cx="${x}" cy="546" r="219"/></clipPath><image clip-path="url(#dial${i})" width="2288" height="1088" href="design/assets/gauge-faces.webp"/>${i===d.type?`<circle class="accent" cx="${x}" cy="546" r="226"/>`:''}<g class="needle" transform="rotate(${angle.toFixed(1)} ${x} 546)"><image clip-path="url(#shaft)" transform="translate(${x} 546) scale(.28 .155) translate(-800 -1190)" width="1600" height="1600" href="design/assets/gauge-needle.webp"/></g></svg><b>${fmt(d.stats[i])}</b><small>${label}</small></div>`
+  return `<div class="${i===d.type?'top':''}"><svg viewBox="${x-239} 285 478 478" aria-hidden="true">${i?'':shaft}<clipPath id="dial${i}"><circle cx="${x}" cy="524" r="236"/></clipPath><g clip-path="url(#dial${i})"><image transform="translate(${x} 0) scale(1.066 1) translate(${-x} 0)" width="2288" height="1088" href="design/assets/gauge-faces-v3.webp"/></g>${i===d.type?`<circle class="accent" cx="${x}" cy="524" r="244"/>`:''}<g class="needle" transform="rotate(${angle.toFixed(1)} ${x} 524)"><image clip-path="url(#shaft)" transform="translate(${x} 524) scale(.3 .165) translate(-800 -1190)" width="1600" height="1600" href="design/assets/gauge-needle.webp"/></g></svg><b>${fmt(d.stats[i])}</b><small>${sym(i)}${label}</small></div>`
  }).join('')+'</div>'
+}
+const about=['Top pace on the straights. Decides short, open courses.','Holds that pace to the line. Matters most over long distance.','Keeps speed through corners and loose ground.','Power off the line and up the hills.','Reads the course and picks the faster line in tight turns.']
+function statGuide(){
+ receipt('THE FIVE STATS','<div class="guide">'+skills.map((s,i)=>'<div>'+sym(i)+'<p><b>'+s.toUpperCase()+' <span>'+short[i]+'</span></b>'+about[i]+'</p></div>').join('')+'</div>','CLOSE')
+}
+// 015: every purchase that falls short opens this one dialog.
+const wallets=['n','g','food','disc','stock']
+function lack(key,need){
+ const unit=goods[key]
+ const dialog=receipt('NOT ENOUGH '+unit,'<strong>'+fmt(need-c[key])+' '+unit+' SHORT</strong>'+row('Needed','<b>'+fmt(need)+'</b>')+row('You have','<b>'+fmt(c[key])+'</b>'),
+  'CANCEL',btn('GO TO STORE','store'+wallets.indexOf(key),'primary wide'))
+ dialog.classList.add('lack')
 }
 function home(d){
  const rows=board(c,2),first=rows[0],me=rows.find(r=>r.me),claimed=c.claim===c.ends[0]
  const tool=(i,l,a)=>btn('<svg viewBox="0 0 24 24"><path d="'+toolsPath[i]+'"/></svg>'+l,a,'tool')
  const complete=!d.left||d.stats.every(n=>n>=limit(d))
  return `<div class="mast">
- ${btn('<span class="frame">'+portrait(c.trainer.avatar)+'</span><b>'+riderName()+'</b>','trainer','identity')}
  ${btn('<b>'+seasonEN()+'</b><em>SEASON</em><span>RANK <strong>'+rankText(rows)+'</strong> '+fmt(me.pt)+' PT</span>','ladder','season')}</div>
  <div class="hero pit">
  <button data-a="touch" aria-label="Pet your dog or swipe to swap" class="displayDog">${body(d)}</button>
  <div class="rails">${tool(0,'SWAP','swap')}</div>
  <div class="rails right">${tool(1,'RECRUIT','recruit')}${tool(2,'MODS','detail'+d.id)}</div></div>
  ${btn('<svg viewBox="0 0 24 24"><path d="M12 1L23 12L12 23L1 12ZM12 8V16M8 12H16"/></svg>INTERACT','tab1','interact')}
- <div class="plate"><b>${d.nickname?name(d):name(d).replace(/#.*/,'<em>$&</em>')}</b> ${stars(d)}<small>CLASS: ${EN.skills[d.type]}</small></div>
+ <div class="plate"><b>${d.nickname?name(d):name(d).replace(/#.*/,'<em>$&</em>')}</b> ${stars(d)}<small>CLASS: ${skills[d.type]}</small></div>
  <div class="info"><div class="condition">${btn('<small>MOOD</small><b>'+EN.moods[mood(d,c.ends[0])]+' <span>BOND '+d.bond+'</span></b>','tab1','bond')}<div><small>TRAINING</small><b>${complete?'Complete':fmt(d.left)+' left'}</b></div>${btn('<small>DAILY</small><b>'+(claimed?'Claimed':'Claim')+'</b>','claim','daily',claimed)}</div>
  ${meters(d)}</div>
  ${btn('<em>//</em> MONTHLY LEADER <b>'+(first.me?riderName():first.name)+'</b><span>'+fmt(first.pt)+' PT</span><i>›</i>','ladder','leading')}
@@ -210,7 +218,7 @@ function interact(a,i,d,point){
   if(response.kind==='distracted'){motion='ignored';line=say.ignored;script=scripts.ignored}
   else{log.calls++;line=say.call[level];script=o=>{if(point)o.pin(...point);return scripts.call[d.trait](o,point??[.5,.72],k,response.ms)}}
  }else if(a==='disc'||a==='food'){
-  if(!c[a])return note(a==='disc'?'No frisbees left':'No food left')
+  if(!c[a])return lack(a,1)
   c[a]--;gain=a==='food'?20:10
   if(likes(d).item===a)log.item=true
   if(a==='food'){log.foods++;line=say.food;script=scripts.food}
@@ -264,7 +272,7 @@ function team(){
     aria-label="${name(p)}，${p.stars} 星，戰力 ${value}，${skills[p.type]}${status}">
     ${face(p)}${stars(p)}
     ${badges?'<i>'+badges+'</i>':''}
-    <strong>${name(p)}</strong><small><b>${value}</b><span>${skills[p.type]}</span></small>
+    <strong>${name(p)}</strong><small><b>${value}</b><span>${short[p.type]}</span></small>
    </button>`
  }).join('')
  return '<div class="squad"><section class="power">'+
@@ -278,8 +286,8 @@ function team(){
  (filters.ice&&count>=cfg.roster?'<p class="gold">現役已滿，請先冰凍其他犬再解凍。</p>':'')+
  (cards?'<div class="members">'+cards+'</div>':'<p>目前沒有符合條件的犬隻。</p>')+'</div>'
 }
-let detailId,returnPage=0,drawType=0,batch=[],reveal=0,mode='single',short=false
-const intro=['起跑線上見，這次我要贏！','你去哪裡，我就跟到哪裡。','先說好，我只跑給你看。','陪著我，我就敢跑了。','那扇門後面，是賽道嗎？']
+let detailId,returnPage=0,drawType=0,batch=[],reveal=0,mode='single',skipRig
+const intro=['See you on the line. I came to win.','Where you go, I go.','Let us be clear. I run because I want to.','Stay close and I will run.','Is that a track behind that door?']
 const stars=d=>'<b class="gold">'+'★'.repeat(d.stars)+'</b>'
 function bondNotes(d){
  const list=notes(d),open=list.filter(n=>n.open).length
@@ -295,8 +303,8 @@ function detail(){
  return '<div class="dossierPage">'+row(btn('‹ BACK','close','cut'),'<b>'+name(d)+'</b>'+stars(d))+
  '<form id="rename"><input aria-label="Dog name" placeholder="Leave empty for the default name" value="'+escapeName(d.nickname||'')+'"><button type="submit" class="cut">RENAME</button></form>'+
  '<section class="spec dossier">'+face(d)+
- row('<b>CLASS: '+EN.skills[d.type].toUpperCase()+' / BOND '+d.bond+'</b>','<b class="gold">TOTAL '+fmt(total(d))+'</b>')+
- gauge(d,EN.skills)+'<p>Training +'+cfg.growth[d.stars-1]+'% / Stat cap '+fmt(limit(d))+'</p>'+
+ row('<b>CLASS: '+skills[d.type].toUpperCase()+' / BOND '+d.bond+'</b>','<b class="gold">TOTAL '+fmt(total(d))+'</b>')+
+ meters(d)+'<p>Training +'+cfg.growth[d.stars-1]+'% / Stat cap '+fmt(limit(d))+'</p>'+
  '<small>This month '+fmt(d.pts[2])+' PT | '+d.runs+' races | '+d.wins+' wins'+(d.legacyRuns?' (since 005)':'')+'</small></section>'+
  '<div class="actions">'+btn(show?'ON DISPLAY':'SET DISPLAY','select'+d.id,'cut '+(show?'on':''),show||d.ice)+
  btn(ready?'RACING':'SET RACER','ready'+d.id,'cut '+(ready?'on':''),ready||d.ice)+'</div>'+
@@ -307,9 +315,9 @@ function detail(){
  title('MODS',d.ice?'Frozen. Unfreeze first.':fmt(c.n)+' NEON')+
  '<section class="parts upgrades">'+d.levels.map((v,i)=>{
  const fee=v*cfg.partPrice,value=d.stats[i],gain=Math.min(cfg.partGain,cfg.cap-value)
- const reason=v>=cfg.maxLevel?'MAX LEVEL':!gain?'STAT MAXED':d.ice?'FROZEN':fee>c.n?'LOW NEON':''
+ const reason=v>=cfg.maxLevel?'MAX LEVEL':!gain?'STAT MAXED':d.ice?'FROZEN':''
  const comparison=v>=cfg.maxLevel||!gain?fmt(value):fmt(value)+' → '+fmt(value+gain)+' (+'+gain+')'
- return row('<div>'+parts[i]+' Lv.'+v+'<small>'+EN.skills[i]+' '+comparison+'</small></div>',
+ return row('<div>'+parts[i]+' Lv.'+v+'<small>'+skills[i]+' '+comparison+'</small></div>',
  btn((v<cfg.maxLevel&&gain?fee+' NEON':'')+(reason?'<small>'+reason+'</small>':''),'mod'+i,'cut',!!reason))
  }).join('')+'</section></div>'
 }
@@ -317,46 +325,33 @@ function cost(key,value){
  return payment[key]?fmt(value)+' '+goods[payment[key]]:'US$'+value.toFixed(2)
 }
 // Crop the item artwork only. All quantities, bonuses and prices come from cfg.
+const crop=(file,w,h,[x,y,cw,ch],view)=>`<svg class="loot" viewBox="${view.join(' ')}" aria-hidden="true">
+ <svg x="${x}" y="${y}" width="${cw}" height="${ch}" viewBox="${x} ${y} ${cw} ${ch}"><image width="${w}" height="${h}" href="design/${file}.webp"/></svg></svg>`
+const cells=[[31,352],[377,711],[732,1069],[1091,1433],[1456,1821],[1841,2262]]
+// [x, y, width, height] of each pile, and the width of the window it is shown in.
+const piles=[[136,325,316,152,520],[774,242,204,264,520],[1249,276,460,228,620],[5,774,540,406,660],[560,717,585,491,710],[1147,612,645,612,860]]
 function currencyArt(key,i){
- const neon=key==='n'
- const [file,w,h]=neon?['neon-energy-cells',2288,1088]:['gold-coins',2048,1152]
- const left=neon?[31,377,732,1091,1456,1841]:[36,353,659,971,1301,1674]
- const right=neon?[352,711,1069,1433,1821,2262]:[332,638,951,1283,1653,2012]
- // The last two gold piles rise above the letter badges. Exclude just the badge corner.
- const tall=!neon&&i>=4
- const top=neon?350:tall?640:704
- const height=(neon?739:999)-top
- return `<svg class="loot" viewBox="0 0 ${right[i]-left[i]} ${height}" aria-hidden="true">
- <svg width="${right[i]-left[i]}" height="${height}" overflow="hidden" viewBox="${left[i]} ${top} ${right[i]-left[i]} ${height}">
- ${tall?`<clipPath id="pile${i}"><path d="M${left[i]} 704h60v-64h300v359h-360Z"/></clipPath>`:''}
- <image width="${w}" height="${h}" href="design/${file}.webp" ${tall?`clip-path="url(#pile${i})"`:''}/></svg></svg>`
+ if(key==='n'){const [l,r]=cells[i];return crop('neon-energy-cells',2288,1088,[l,350,r-l,389],[l,350,r-l,389])}
+ const [x,y,w,h,view]=piles[i]
+ return crop('assets/gold-coins-v2',1792,1344,[x,y,w,h],[x+w/2-view/2,y+h/2-view*.365,view,view*.73])
 }
-// 012: one sheet holds single, stack and crate art for each supply. Every tile shares one scale,
-// so a crate reads as more than a single item. Neighbouring crates overlap, hence the slanted seams.
-const supplyRows={food:0,disc:1,stock:2}
-const seams=[
- [[1060,0],[1792,0]],
- [[1060,420],[1300,440],[1400,468],[1500,497],[1792,497]],
- [[1060,850],[1200,870],[1300,890],[1400,926],[1500,960],[1792,960]],
- [[1060,1344],[1792,1344]]]
-const flat=[0,485,885,1344]
+// 012: single, stack and crate for each supply. Larger packs use a wider window, so every pile fills its tile.
+const stacks={
+ food:[[113,245,90,210],[354,245,490,210],[933,72,416,546]],
+ disc:[[62,782,184,180],[303,806,593,132],[914,691,461,370]],
+ stock:[[105,1271,95,277],[344,1281,501,267],[946,1133,390,562]]}
 function supplyArt(key,i){
- const row=supplyRows[key],x=[273,774,1402][i]
- const y=[[290,245,245],[706,690,708],[1108,1108,1130]][row][i]
- const shape=i===2?[...seams[row],...seams[row+1].toReversed()]:
-  [[i?520:0,flat[row]],[i?1060:520,flat[row]],[i?1060:520,flat[row+1]],[i?520:0,flat[row+1]]]
- return `<svg class="loot" viewBox="${x-350} ${y-245} 700 490" aria-hidden="true">
- <clipPath id="cut-${key}${i}"><path d="M${shape.map(v=>v.join(' ')).join('L')}Z"/></clipPath>
- <image clip-path="url(#cut-${key}${i})" width="1792" height="1344" href="design/assets/supplies-qty.webp"/></svg>`
+ const [x,y,w,h]=stacks[key][i],view=[440,650,786][i]
+ return crop('assets/supplies-qty-v3',1408,1760,[x,y,w,h],[x+w/2-view/2,y+h/2-view*.35,view,view*.7])
 }
 function packs(key){
  const currency=payment[key],items=cfg.packs[key],supply=currency==='g'
  const tiles=items.map(([amount,price,tag],i)=>{
-  const disabled=currency&&c[currency]<price
+  const dear=currency&&c[currency]<price
   const badge=supply?fmt(Math.round(price/amount))+' G EACH':tag||'BASIC'
   return btn('<small>'+badge+'</small>'+(supply?supplyArt(key,i):currencyArt(key,i))+
    '<b>'+(supply?'×':'')+fmt(amount)+' <em>'+goods[key]+'</em></b><span>'+cost(key,price)+'</span>',
-   key+i,/POPULAR|BEST/.test(badge)?'featured':'',disabled)
+   key+i,(/POPULAR|BEST/.test(badge)?'featured':'')+(dear?' dear':''))
  }).join('')
  return '<div class="tiers '+(supply?'supply ':'')+key+'">'+tiles+'</div>'
 }
@@ -373,63 +368,74 @@ function shop(){
  '<h3>'+goods[key]+'<span>OWNED <b id="own-'+key+'">'+fmt(c[key])+'</b></span></h3>'+packs(key)).join('')+hint('g',supplies)+'</div>'+
  row('<small>Looking for a new dog?</small>',btn('RECRUIT ›','recruit','scout'))+'</div>'
 }
+// 015: the sanctuary. Prices, odds and pity still come from cfg, unchanged since 003.
 function drawPage(){
  const {prices,rates,pity,pityMin,batchMin}=cfg
  const progress=c.draws%pity
- return row(btn('‹ 返回','close'),'<b>招募新犬</b>')+
- (short?btn('NEON 不足　前往商店補給 →','tab4','wide primary'):'')+
- `<section class="recruit"><small>MEMPHIS　/　SCOUT 07</small><h1>尋找下一位搭檔</h1>
- ${hound(dog(0,drawType,62419+drawType*833,5))}
- <small>五星外觀示意 · 星等固定，無法升星</small></section>
- <section>${row('<b>累計保底</b>','<span>'+progress+' / '+pity+'</span>')}
- <progress value="${progress}" max="${pity}"></progress>
- <small>再抽 ${pity-progress} 次必得 ${pityMin}★ 以上 · 提前抽中不重置</small></section>
- <div class="actions">${btn('隨機單抽<br>'+prices.single+' NEON','draw','primary')}${btn('十連抽<br>'+prices.ten+' NEON','ten','primary')}</div>
- <small>十連至少一隻 ${batchMin}★ 以上，現役額滿時自動凍結。</small>
- <div class="actions"><select id="kind" aria-label="指定型別">${types.map((v,i)=>'<option value="'+i+'" '+(i===drawType?'selected':'')+'>'+v+' · '+skills[i]+'</option>').join('')}</select>
- ${btn('指定型別　'+prices.target+' N','target','gold')}</div>
- ${title('招募機率','測試值 · 每抽均計入保底')}
+ const offer=(i,label,act,price,line)=>btn('<i class="badge" style="--i:'+i+'"></i><b>'+label+'</b><span>'+price+' NEON</span><small>'+line+'</small>',act,i===2?'featured':'')
+ return `<section class="sanctuary"><div class="intro">${btn('‹ BACK','close','cut')}<h1>RECRUIT</h1><p>NEW DOGS. NEW POSSIBILITIES.</p></div>
+ <div class="waiting">${partner}</div>
+ <div class="deal"><p class="motto"><em>//</em> EVERY DOG HERE CHOOSES TO RACE <em>//</em></p>
+ <div class="pity"><b>${pityMin}★+ GUARANTEED IN ${pity-progress}</b><span>${progress} / ${pity}</span><progress value="${progress}" max="${pity}" aria-label="Guarantee progress"></progress></div>
+ <div class="offers">${offer(0,'RANDOM','draw',prices.single,'One partner, any class')}${offer(1,'CHOOSE TYPE','types',prices.target,'You choose the class')}${offer(2,'10-DRAW','ten',prices.ten,'Includes one '+batchMin+'★+')}</div></div></section>
+ ${title('ODDS','Test values')}
  <section class="rates">${rates.map((r,i)=>'<div>'+(i+1)+'★<b>'+r+'%</b></div>').join('')}</section>
- <small>隨機與十連各型 ${100/types.length}%。指定型別必得該型，星等機率相同。保底只在符合星等中按原權重抽取，十連未達標時由最後一抽補足。</small>`
+ <small>Random and 10-Draw give each class ${100/types.length}%. Choose Type guarantees the class with the same star odds. Every draw counts toward the ${pityMin}★+ guarantee, and an early ${pityMin}★+ does not reset it. When the active roster is full, new partners arrive frozen. Stars are fixed for life.</small>`
+}
+function typePicker(){
+ receipt('CHOOSE TYPE','<div class="kinds">'+types.map((t,i)=>btn(sym(i)+'<b>'+t+'</b><small>'+skills[i]+'</small>','target'+i)).join('')+'</div>'+
+  '<p>'+cfg.prices.target+' NEON. Stars and looks stay secret until the rig opens.</p>','CANCEL',' ')
+}
+const starRow=d=>'<i>★</i>'.repeat(d.stars)
+async function welcome(pups){
+ // A ten draw plays once, for its highest star.
+ reveal=pups.reduce((best,p,i)=>p.stars>pups[best].stars?i:best,0)
+ const d=pups[reveal]
+ busy=true
+ try{
+  await assemble({shape:mode==='target'?body(dog(0,d.type,0)):partner,dog:body(d),
+   verdict:'<b>'+types[d.type]+'</b><small>CLASS: '+skills[d.type].toUpperCase()+'</small><span>'+starRow(d)+'</span>',
+   note:pups.length>1?'TEN PARTNERS STEP FORWARD':'A PARTNER STEPS FORWARD'},skip=>skipRig=skip)
+ }finally{busy=false}
+ page=11;render();scrollTo(0,0)
 }
 function received(){
  const d=batch[reveal]
- return title('新犬登場',batch.length+' 隻已存入犬隊')+
- '<section class="recruit reveal">'+stars(d)+'<h1>'+name(d)+'</h1>'+hound(d)+
- '<b>'+skills[d.type]+'型'+(d.ice?' · 凍結中':'')+'</b><p>「'+intro[d.trait]+'」</p>'+gauge(d)+'</section>'+
- (batch.length>1?'<div class="batch">'+batch.map((p,i)=>btn(name(p)+'<br>'+p.stars+'★','view'+i,i===reveal?'on':'')).join('')+'</div>':'')+
- '<div class="actions">'+btn('加入犬隊','tab2','primary')+btn('再抽一次 · '+cfg.prices[mode]+' N','repeat')+'</div>'+btn('返回招募頁','recruit','wide')
+ return '<section class="arrival">'+body(d)+'</section><div class="arrivalInfo">'+stars(d)+'<h1>'+name(d)+'</h1>'+
+ '<b class="class">'+sym(d.type)+skills[d.type].toUpperCase()+(d.ice?' / FROZEN, ROSTER FULL':'')+'</b><p>“'+intro[d.trait]+'”</p>'+meters(d)+'</div>'+
+ (batch.length>1?'<div class="batch">'+batch.map((p,i)=>btn(sym(p.type)+types[p.type]+'<br>'+p.stars+'★','view'+i,'cut '+(i===reveal?'on':''))).join('')+'</div>':'')+
+ '<div class="actions">'+btn('TO THE TEAM','tab2','cut primary')+btn('AGAIN / '+cfg.prices[mode]+' NEON','repeat','cut')+'</div>'+btn('BACK TO THE SANCTUARY','recruit','cut wide')
 }
-const symbols=['ϟ','♥','➤','✹','◎','★']
-function receipt(title,content,done='確認'){
+function receipt(title,content,done='CONFIRM',extra=''){
  const dialog=document.createElement('dialog')
  dialog.className='receipt'
  dialog.setAttribute('aria-label',title)
- dialog.innerHTML='<small>STEEL RACERS　 /　 07</small><h2>'+title+'</h2>'+content+btn(done,'confirm','primary wide')
+ dialog.innerHTML='<small>STEEL RACERS　 /　 07</small><h2>'+title+'</h2>'+content+extra+btn(done,'confirm',extra?'wide':'primary wide')
  document.body.append(dialog)
  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
  dialog.showModal()
+ return dialog
 }
 // 012 flight timing in ms: gather at the centre, hold, then leave one by one.
-const flight={gather:260,spread:20,hold:300,gap:130,travel:620,size:46}
-const swarm={n:[6,7,8,8,9,10],g:[6,7,8,8,9,10],food:[1,5,8],disc:[1,5,8],stock:[1,5,8]}
-// Single items cut from the existing sheets: [file, sheet width, height, crop, outline].
-const flyers={
- n:['neon-energy-cells',2288,1088,'133 462 124 238','M150 466H240L254 500V660L240 694H150L136 660V500Z'],
- g:['gold-coins',2048,1152,'128 832 98 98','M136 880A40 41 0 1 1 218 880A40 41 0 1 1 136 880Z'],
- food:['assets/supplies-qty',1792,1344,'122 140 302 304','M132 185Q273 108 415 185V395Q273 480 132 395Z'],
- disc:['assets/supplies-qty',1792,1344,'58 580 420 245','M63 700A205 112 0 0 1 473 700A205 118 0 0 1 63 700Z'],
- stock:['assets/supplies-qty',1792,1344,'168 912 184 396','M205 922H312L316 980L349 1030V1290L320 1304H200L173 1290V1030L204 980Z']}
+const flight={gather:260,spread:20,hold:600,gap:130,travel:620,size:46}
+const swarm=[6,7,8,8,9,10]
 function flyer(key){
- const [file,w,h,box,outline]=flyers[key]
- return `<svg viewBox="${box}"><clipPath id="flyer-${key}"><path d="${outline}"/></clipPath><image clip-path="url(#flyer-${key})" width="${w}" height="${h}" href="design/${file}.webp"/></svg>`
+ if(key!=='n')return `<svg viewBox="0 0 240 240"><image width="240" height="240" href="design/assets/cut/coin.webp"/></svg>`
+ return '<svg viewBox="133 462 124 238"><clipPath id="flyer-n"><path d="M150 466H240L254 500V660L240 694H150L136 660V500Z"/></clipPath><image clip-path="url(#flyer-n)" width="2288" height="1088" href="design/neon-energy-cells.webp"/></svg>'
+}
+// Supplies rise from their tile and fade. Only currency travels to the header.
+function rise(key,index){
+ const box=$('[data-a='+key+index+'] .loot').getBoundingClientRect(),item=document.createElement('div')
+ item.className='rise';item.setAttribute('aria-hidden','true');item.innerHTML=supplyArt(key,index)
+ Object.assign(item.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'})
+ document.body.append(item)
+ item.animate([{transform:'none',opacity:1},{transform:'translateY(-46px) scale(1.12)',opacity:1,offset:.45},{transform:'translateY(-110px) scale(1.12)',opacity:0}],{duration:950,easing:'ease-out'}).finished.then(()=>item.remove())
 }
 async function fly(key,index,before){
- const amount=cfg.packs[key][index][0],count=swarm[key][index],{gather,spread,hold,gap,travel,size}=flight
+ const amount=cfg.packs[key][index][0],count=swarm[index],{gather,spread,hold,gap,travel,size}=flight
  const middle=r=>[r.left+r.width/2-size/2,r.top+r.height/2-size/2]
  const header=$(key==='n'?'header .mint':'header .gold')
- const total=payment[key]==='g'?$('#own-'+key):header
- const write=v=>total.textContent=total===header?(key==='g'?'◈ ':'◆ ')+fmt(v)+(key==='g'?' G':' N'):fmt(v)
+ const write=v=>header.textContent=(key==='g'?'◈ ':'◆ ')+fmt(v)+(key==='g'?' G':' N')
  const [fromX,fromY]=middle($('[data-a='+key+index+']').getBoundingClientRect()),[toX,toY]=middle(header.getBoundingClientRect())
  const layer=document.createElement('div')
  layer.className='flight';layer.setAttribute('aria-hidden','true')
@@ -454,18 +460,14 @@ async function fly(key,index,before){
  layer.remove()
 }
 async function purchased(key,index,before){
- const [amount,price]=cfg.packs[key][index]
- const label=goods[key]
  render()
+ if(payment[key]==='g')return rise(key,index)
  busy=true
  try{await fly(key,index,before)}finally{busy=false}
- receipt('PURCHASE COMPLETE','<strong>+'+fmt(amount)+' '+label+'</strong>'+
-  row('Cost','<b>'+cost(key,price)+'</b>')+
-  row(payment[key]?goods[payment[key]]+' left':'Payment','<b>'+(payment[key]?fmt(c[payment[key]]):'Simulated, not charged')+'</b>')+
-  row(label+' owned','<b>'+fmt(c[key])+'</b>'),'CONFIRM')
 }
-const tile=i=>'<b class="s'+i+'">'+symbols[i]+'</b>'
-const initial=Array.from({length:20},(_,i)=>i%6)
+// Symbol 5 is the free spin, shown as the red SPIN button.
+const tile=i=>'<b>'+sym(i)+(i===5?'<em>FREE</em>':'')+'</b>'
+const initial=Array.from({length:cfg.slot.cells},(_,i)=>(i*3+Math.floor(i/5))%5)
 function column(cells,i){return cells.filter((_,j)=>j%5===i)}
 function reels(){
  return Array.from({length:5},(_,i)=>'<div class="window">'+column(lastSpin?.cells||initial,i).map(tile).join('')+'</div>').join('')
@@ -501,53 +503,69 @@ async function animateReels(next){
  await Promise.all(animations.map(a=>a.finished))
  clearInterval(skip)
 }
+let mill
+const potLine=d=>'<span>'+sym(5)+'FREE SPINS '+d.fg+' / 10</span>'
+const spinCost=()=>bet*1000*boost
 function training(d){
- return title('動力訓練','POWER SPIN')+profile(d)+'<section class="gym">'+body(d,'moving')+gauge(d)+'</section>'+
- '<div class="actions">'+btn('BOOST '+c.stock,'boost',boost?'on':'')+btn('SPIN · '+fmt(bet*1000)+' G','spin','primary')+btn('自動 ×10','auto')+'</div>'+
- '<div id="reels">'+reels()+'</div><p id="gain">'+(lastSpin?growth():skills.map((s,i)=>symbols[i]+s).join('　'))+'</p>'+
- row('<p>★ '+d.fg+' / 10　送 10 轉</p>','<small>剩餘 '+d.left+' 次</small>')+
- '<div class="actions"><select id="target">'+['均衡',...skills].map((v,i)=>'<option '+(i-1===target?'selected':'')+'>'+v+'</option>').join('')+'</select><select id="bet">'+[1,10,20,50,100,200].map(v=>'<option '+(v===bet?'selected':'')+' value="'+v+'">BET '+v+'</option>').join('')+'</select>'+btn(fast?'2×':'1×','speed')+'</div>'
+ const option=(v,label,on)=>'<option value="'+v+'" '+(on?'selected':'')+'>'+label+'</option>'
+ return stageView(body(d),'<b>'+name(d)+'</b> '+stars(d)+'<small>'+sym(d.type)+skills[d.type]+'</small>',fmt(d.left))+meters(d)+
+ '<div class="tune"><label>FOCUS<select id="target">'+['Balanced',...skills].map((v,i)=>option(i-1,v,i-1===target)).join('')+'</select></label>'+
+ '<label>BET<select id="bet">'+[1,10,20,50,100,200].map(v=>option(v,'×'+v,v===bet)).join('')+'</select></label>'+btn(fast?'2× SPEED':'1× SPEED','speed','cut')+'</div>'+
+ '<div class="slot"><div id="reels">'+reels()+'</div></div><div class="line"><p id="gain">'+growth()+'</p><div class="pot">'+potLine(d)+'</div></div>'+
+ '<div class="console"><div class="boostBox">'+(boostOpen?'<div class="boosts">'+cfg.boosts.toReversed().map(v=>btn('×'+v,'boost'+v,'cut '+(v===boost?'on':''))).join('')+'</div>':'')+
+ btn('<b>BOOST</b><em>×'+boost+'</em><small>'+fmt(c.stock)+' LEFT</small>','boost','cut '+(boost>1?'on':''))+'</div>'+
+ '<button data-a="spin" class="spin" aria-label="Spin"><b class="cap">'+(boost>1?'×'+boost:'')+'</b><small>'+fmt(spinCost())+' G</small></button>'+
+ btn('<b>AUTO</b><em>×10</em><small>'+fmt(spinCost()*10)+' G</small>','auto','cut')+'</div>'
 }
 function growth(){
- return (lastSpin.free?'免費局　':'')+lastSpin.gains.map((v,i)=>v?skills[i]+' +'+v:'').filter(Boolean).join(' ') 
+ if(!lastSpin)return 'Match symbols to raise stats'
+ return (lastSpin.free?'<em>FREE SPIN</em> ':'')+(lastSpin.gains.map((v,i)=>v?'<span style="color:var(--stat'+i+')">'+short[i]+' +'+v+'</span>':'').filter(Boolean).join(' ')||'No gain')
+}
+// Refresh numbers in place, so the treadmill never restarts between spins.
+function paintTraining(d){
+ header()
+ $('.meters').outerHTML=meters(d);$('.rest b').textContent=fmt(d.left)
+ $('#gain').innerHTML=growth();$('.pot').innerHTML=potLine(d)
 }
 async function train(d,count){
- if(c.g<bet*1000*count||d.left<count)return note('額度或 G 不足')
- if(d.stats.every(v=>v>=limit(d)))return note('能力已滿')
- busy=true;stop=false
- const stockBefore=c.stock,hits=Array(6).fill(0),gains=skills.map(()=>0)
+ if(c.g<spinCost()*count)return lack('g',spinCost()*count)
+ if(boost>1&&c.stock<count)return lack('stock',count)
+ if(d.left<count)return note('Not enough training spins left')
+ if(d.stats.every(v=>v>=limit(d)))return note('Every stat is at its cap')
+ busy=true;stop=false;boostOpen=false;$('.boosts')?.remove()
+ const stockBefore=c.stock,hits=Array(6).fill(0),gains=skills.map(()=>0),paid=spinCost()
  let completed=0,freeCount=0
+ $('.spin .cap').textContent='STOP'
+ const lock=()=>main.querySelectorAll('select,button:not([data-a=spin])').forEach(el=>el.disabled=true)
  while(count--&&!stop){
   const first=spin(c,d,bet,target,boost)
   if(!first)break
   completed++
   const batch=[first]
   for(let n=first.extra;n>0;n--){
-   const x=spin(c,d,bet,target,false,true);batch.push(x);n+=x.extra
+   const x=spin(c,d,bet,target,1,true);batch.push(x);n+=x.extra
   }
   save()
-  if(!c.stock)boost=false
-  $('[data-a=spin]').textContent='STOP'
-  main.querySelectorAll('select,button:not([data-a=spin])').forEach(el=>el.disabled=true)
   for(const x of batch){
+   lock()
    if(x.free)freeCount++
    x.cells.forEach(i=>hits[i]++)
    x.gains.forEach((v,i)=>gains[i]+=v)
+   mill.pace(x.free?'sprint':'run')
    if(!stop)await animateReels(x.cells)
    lastSpin=x
-   render()
-   $('[data-a=spin]').textContent='STOP'
-   main.querySelectorAll('select,button:not([data-a=spin])').forEach(el=>el.disabled=true)
-   if(!stop)await wait(fast?120:260)
+   paintTraining(d)
+   const best=skills.findIndex((_,i)=>x.cells.filter(v=>v===i).length>=cfg.slot.bonus)
+   if(best>=0&&!stop)mill.surge(best)
+   if(!stop)await wait((best>=0?700:260)/(fast?2:1))
   }
  }
  busy=false
  render()
- receipt('訓練成果','<strong>總能力 +'+fmt(gains.reduce((a,b)=>a+b,0))+'</strong>'+
-  skills.map((skill,i)=>row('<b class="s'+i+'">'+symbols[i]+'　'+skill+'</b>','<span>'+hits[i]+' 命中</span><b>+'+fmt(gains[i])+'</b>')).join('')+
-  row('★ '+hits[5]+' 顆','<b>免費 '+freeCount+' 轉</b>')+
-  '<p>'+(skills[target]||'均衡')+' · BET '+bet+' · '+completed+' 次訓練</p>'+
-  '<p>消耗 '+fmt(completed*bet*1000)+' G　／　BOOST × '+(stockBefore-c.stock)+'</p>')
+ receipt('TRAINING COMPLETE','<strong>+'+fmt(gains.reduce((a,b)=>a+b,0))+' TOTAL</strong>'+
+  skills.map((skill,i)=>row('<b>'+sym(i)+skill+'</b>','<span>HITS ×'+hits[i]+'</span><b>+'+fmt(gains[i])+'</b>')).join('')+
+  '<p>'+(skills[target]||'Balanced')+' / Bet ×'+bet+(boost>1?' / Boost ×'+boost:'')+' / '+completed+(completed>1?' spins':' spin')+(freeCount?' + '+freeCount+' free':'')+'</p>'+
+  '<p>Used '+fmt(completed*paid)+' G'+(stockBefore>c.stock?' and '+(stockBefore-c.stock)+' BOOST':'')+'</p>')
 }
 // Match opponents from the same performance tier without changing V4 score coefficients.
 function rivals(){
@@ -567,10 +585,10 @@ function eventPage(){
  '<small>'+['逐場領 G','週末雙倍 · 前十 10 N，11–100 名 3 N','所有參賽犬總和 · 冠軍 300 N ＋ 300,000 G'][period]+' ｜ 同步計三榜</small>'+
  title('選擇場地',city.name.toUpperCase())+
  '<div class="venues">'+city.venues.map((v,i)=>btn(`<div style="--road:${v.theme}"><b>${v.meters} m</b><br>${v.name}<small>${v.surface} · ${v.weather}<br>彎道 ${v.curve}%</small></div>`,'track'+i,i===track?'on':'')).join('')+'</div>'+
- '<p>推薦 '+skills[w.indexOf(Math.max(...w))]+'型　<small>'+w.map((v,i)=>skills[i]+v+'%').join('　')+'</small></p>'+
+ '<p>推薦型別 '+skills[w.indexOf(Math.max(...w))].toUpperCase()+'　<small>'+w.map((v,i)=>short[i]+' '+v+'%').join('　')+'</small></p>'+
  title('選擇出賽犬','不影響主頁展示')+
- '<select aria-label="出賽犬" id="choose">'+active(c).map(p=>'<option value="'+p.id+'" '+(p===runner()?'selected':'')+'>'+name(p)+' · '+skills[p.type]+' · M'+p.stage+'</option>').join('')+'</select>'+
- '<div class="opponents">'+rivals().map(p=>'<div>'+hound(p)+name(p)+'<small>M'+p.stage+' · '+skills[p.type]+'型</small></div>').join('')+'</div>'+
+ '<select aria-label="出賽犬" id="choose">'+active(c).map(p=>'<option value="'+p.id+'" '+(p===runner()?'selected':'')+'>'+name(p)+' · '+short[p.type]+' · M'+p.stage+'</option>').join('')+'</select>'+
+ '<div class="opponents">'+rivals().map(p=>'<div>'+hound(p)+name(p)+'<small>M'+p.stage+' · '+short[p.type]+'</small></div>').join('')+'</div>'+
  btn('報名開跑　'+t.meters+'m · '+fmt(t.fee)+' G','go','wide primary')+
  (c.last?btn('最近賽果 →','result','wide'):'')+leaders()+
  title('歷史結算','最近 30 筆')+c.history.map(r=>'<p>'+periods[r.k]+' '+(r.rank<=100?'#'+r.rank:'—')+'　+'+r.g+' G　+'+r.n+' N</p>').join('')
@@ -598,8 +616,10 @@ async function roll(){
  busy=false;render();note('獲得 '+fmt(result.g)+' G')
 }
 async function run(d){
- const t=venue(),r=race(c,d,t,calendar(),Math.random,rivals())
- if(!r)return note('報名費不足，請前往商店')
+ const t=venue()
+ if(c.g<t.fee)return lack('g',t.fee)
+ const r=race(c,d,t,calendar(),Math.random,rivals())
+ if(!r)return
  r.city=city.id;save();busy=true;header();scrollTo(0,0)
  main.innerHTML=title(t.name,t.meters+' M')+'<div class="road">'+[d,...rivals()].map((p,i)=>'<div><small>'+(i?'CPU '+i:'YOU')+'　'+name(p)+'</small>'+hound(p,'moving')+'</div>').join('')+'</div>'
  $('.road').style.setProperty('--road',t.theme)
@@ -636,7 +656,7 @@ async function run(d){
 function result(){
  const r=c.last,d=c.dogs.find(x=>x.id===r.id)
  return title('比賽結算','FINISH　/　'+(r.venue?.meters??tracks[r.i][1])+' M')+
- '<section class="finish"><small>'+(r.venue?.name??tracks[r.i][0])+'</small><strong>#'+r.rank+'</strong>'+hound(d)+profile(d)+(r.states?'<b class="gold">'+r.states[0].label+' ×'+r.states[0].factor.toFixed(2)+'</b>':'')+'<p>'+(r.burst?'逆襲時刻！「還沒結束！」':replies[d.trait])+'</p></section>'+
+ '<section class="finish"><small>'+(r.venue?.name??tracks[r.i][0])+'</small><strong>#'+r.rank+'</strong>'+hound(d)+profile(d)+(r.states?'<b class="gold">'+r.states[0].label+' ×'+r.states[0].factor.toFixed(2)+'</b>':'')+'<p>'+(r.burst?'逆襲時刻！「還沒結束！」':EN.replies[d.trait])+'</p></section>'+
  '<section>'+row('獎金','<b>+'+fmt(r.prize)+' G</b>')+row('報名費','−'+fmt(r.fee)+' G')+row('日賽 ／ 週賽 ／ 月賽','<b>+'+r.pt+' / +'+r.weekly+' / +'+r.pt+' PT</b>')+row('目前'+periods[period]+'排名',rankText(board(c,period)))+'</section><div class="actions">'+btn('查看榜單','rank')+btn('再跑一場','again','primary')+'</div>'
 }
 function render(){
@@ -647,11 +667,13 @@ function render(){
  $('nav [data-a=tab'+selected+']').setAttribute('aria-current','page')
  main.innerHTML=[home,yard,team,training,shop,eventPage,result,()=>btn('‹ 返回','back')+leaders(true),casino,detail,drawPage,received,trainer,ranking][page](current())
  document.body.dataset.base=c.homeBase
- document.body.classList.toggle('hard',[1,4,9].includes(page))
+ document.body.classList.toggle('hard',[1,3,4,9,10,11].includes(page))
+ document.body.classList.toggle('over',[0,10,11].includes(page))
  if(page===1){
   scene=stage($('.field'),body(current()),flyer('disc'),flyer('food'))
   startSweep()
  }
+ if(page===3)mill=treadmill($('.tread'))
  tick()
 }
 function tick(){
@@ -663,14 +685,13 @@ function tick(){
  })
 }
 function choose(id){
- c.id=id;boost=false;lastSpin=null
+ c.id=id;boost=1;lastSpin=null
 }
 document.onchange=e=>{
  if(busy||e.target.tagName!=='SELECT')return
  if(e.target.id==='star')filters.star=+e.target.value
  if(e.target.id==='filter')filters.type=+e.target.value-1
  if(e.target.id==='sort')filters.sort=+e.target.value
- if(e.target.id==='kind')drawType=+e.target.value
  if(e.target.id==='choose')entrant=+e.target.value
  if(e.target.id==='city'){
   city=cities.find(x=>x.id===e.target.value)
@@ -700,7 +721,7 @@ document.onclick=e=>{
  if(!button?.dataset.a)return
  if(button.dataset.a==='confirm')return button.closest('dialog').close()
  const [,a,num]=button.dataset.a.match(/^([a-z]+)(\d*)$/),i=+num
- if(busy){if(a==='spin'||a==='auto')stop=true;return}
+ if(busy){if(a==='skip')skipRig?.();if(a==='spin'||a==='auto')stop=true;return}
  settle(c)
  const d=current(),p=c.dogs.find(x=>x.id===i),old=page
  switch(a){
@@ -718,6 +739,11 @@ document.onclick=e=>{
   $('.displayDog .dog').animate([{transform:'none'},{transform:'translateY(-10px) rotate('+[3,-4,2,-2,5][d.trait]+'deg)'},{transform:'none'}],500)
   return note(EN.replies[d.trait])
  case 'swap':return swap()
+ case 'stats':return statGuide()
+ case 'types':return typePicker()
+ case 'store':
+  button.closest('dialog').close();visit=null;boostOpen=false;page=4;render();scrollTo(0,0)
+  return $(['#neon','#gold','#supplies'][Math.min(i,2)]).scrollIntoView()
  case 'pet':case 'drills':return openTray(a,d)
  case 'tug':return tray==='tug'?openTray(a,d):startTug(d)
  case 'display':button.closest('dialog').close();return showDog(i)
@@ -727,40 +753,44 @@ document.onclick=e=>{
  }
  case 'list':filters.ice=!!i;break
  case 'ready':if(!p.ice)c.racer=p.id;break
- case 'visit':visit=detailId;page=i;tray='';boost=false;lastSpin=null;break
- case 'tab':if(visit){visit=null;boost=false;lastSpin=null}page=i;tray='';if(!i)period=2;if(i===5)entrant=racer(c).id;break
+ case 'visit':visit=detailId;page=i;tray='';boost=1;lastSpin=null;break
+ case 'tab':if(visit){visit=null;boost=1;lastSpin=null}page=i;tray='';boostOpen=false;if(!i)period=2;if(i===5)entrant=racer(c).id;break
  case 'roll':return roll()
  case 'detail':detailId=i;returnPage=page;page=9;break
  case 'close':page=returnPage;break
- case 'recruit':if(page!==11)returnPage=page;page=10;short=false;break
+ case 'recruit':if(page!==11)returnPage=page;page=10;break
  case 'view':reveal=i;break
  case 'toneon':case 'togold':return $(a==='toneon'?'#neon':'#gold').scrollIntoView()
  case 'n':case 'g':case 'food':case 'disc':case 'stock':{
   if(!num)return interact(a,i,d)
   const before=c[a]
-  if(!purchase(c,a,i))return note('Not enough '+goods[payment[a]])
+  if(!purchase(c,a,i))return lack(payment[a],cfg.packs[a][i][1])
   return purchased(a,i,before)
  }
  case 'claim':if(claim(c))note('+100,000 G · +3 N · +1 Food · +1 Disc');break
  case 'draw':case 'target':case 'ten':case 'repeat':{
   if(a!=='repeat')mode=a==='draw'?'single':a
-  const pups=recruit(c,mode,drawType)
-  short=!pups
-  if(short){page=10;scrollTo(0,0);break}
-  batch=pups;reveal=0;page=11;scrollTo(0,0);break
+  if(a==='target'){drawType=i;button.closest('dialog').close()}
+  if(c.n<cfg.prices[mode])return lack('n',cfg.prices[mode])
+  batch=recruit(c,mode,drawType)
+  save();header()
+  return welcome(batch)
  }
  case 'select':if(!p.ice)choose(i);break
  case 'ice':
   if(freeze(c,p)){
-   if(p===d){boost=false;lastSpin=null}
+   if(p===d){boost=1;lastSpin=null}
    filters.ice=p.ice
   }
   break
- case 'mod':
-  if(!upgrade(c,c.dogs.find(x=>x.id===detailId),i))return note('Cannot upgrade. Check your NEON.')
+ case 'mod':{
+  const dog=c.dogs.find(x=>x.id===detailId),fee=dog.levels[i]*cfg.partPrice
+  if(c.n<fee)return lack('n',fee)
+  if(!upgrade(c,dog,i))return note('Cannot upgrade this part')
   break
+ }
  case 'speed':fast=!fast;break
- case 'boost':boost=!boost&&c.stock>0;break
+ case 'boost':if(num){boost=i;boostOpen=false}else boostOpen=!boostOpen;break
  case 'auto':case 'spin':return train(d,a==='auto'?10:1)
  case 'event':period=i;if(page!==5)entrant=racer(c).id;page=5;break
  case 'track':track=i;break
