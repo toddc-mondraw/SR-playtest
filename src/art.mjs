@@ -89,9 +89,12 @@ const bodies=[
  [[9,20,759],[7,12,765],[12,20,757],[9,21,756]],
  [[76,73,687],[0,76,684],[76,39,688],[0,52,677]],
  [[11,28,760],[28,32,756],[9,25,755],[16,16,770]]]
-// 016: running sheets share the cell grid. Windows are aligned to the lowest paw, like the bodies above.
+// 016: running sheets share the cell grid. 017: [left, right, lowest paw] of each dog, so every one of them
+// fills the width of its sprite.
 const runs=[
- [651,643,642,627],[652,644,641,640],[669,629,640,617],[652,663,635,624],[691,666,650,688]].map(row=>row.map(paws=>[0,paws-792,800]))
+ [[11,796,651],[11,799,643],[9,799,642],[9,799,627]],[[35,791,652],[23,787,644],[32,791,641],[24,786,640]],
+ [[16,799,669],[19,799,629],[20,799,640],[16,799,617]],[[95,792,652],[24,717,663],[92,793,635],[18,717,624]],
+ [[19,778,691],[31,780,666],[22,776,650],[22,775,688]]].map(row=>row.map(([l,r,paws])=>[l,paws-(r-l),r-l]))
 // Cells whose full-body art faces left. The yard mirrors them so movement reads correctly.
 const leftward=[[2,3],[],[],[],[1,3]]
 // Derived from the saved seed only, so existing saves need no migration.

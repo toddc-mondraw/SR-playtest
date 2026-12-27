@@ -1,5 +1,5 @@
-import {cities,casinoGame,casinoRoll} from './cities.mjs'
-import {displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,types,tracks,pick,dog,calendar,fresh,active,total,power,racer,roster,freeze,cfg,purchase,goods,payment,limit,migrate,recruit,upgrade,board,settle,claim,spin,race} from './rules.mjs'
+import {cities,casinoGame,casinoRoll,casinoWins} from './cities.mjs'
+import {elo,eloChange,topDogs,displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,types,tracks,pick,dog,calendar,fresh,active,total,power,racer,roster,freeze,cfg,purchase,goods,payment,limit,migrate,recruit,upgrade,board,settle,claim,spin,race} from './rules.mjs'
 import {hound,face,body,dash} from './art.mjs'
 import {voice,notes,touch,likes,tier,spots,tug,tugHit,holds} from './bond.mjs'
 import {stage,scripts} from './yard.mjs'
@@ -23,6 +23,7 @@ const venue=()=>city.venues[track]
 const runner=()=>active(c).find(x=>x.id===entrant)||current()
 const icon=i=>`<svg viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>`
 const btn=(label,act,cls='',disabled=false)=>`<button data-a="${act}" class="${cls}" ${disabled?'disabled':''}>${label}</button>`
+const sign=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n))
 const title=(a,b)=>`<h2>${a}<small>${b}</small></h2>`
 const row=(a,b)=>`<div class="row">${a}${b}</div>`
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -41,8 +42,11 @@ function profile(d){
 }
 const trainerName=()=>escapeName(c.trainer.name)
 const portrait=i=>`<i class="portrait" style="--x:${(i%4)*100/3}%;--y:${i<4?19:81}%"></i>`
-const stamp=(t,monthly=false)=>new Date(t).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',...monthly?{}:{day:'numeric'}})
-const season=()=>stamp(c.ends[2]-28800001,true)+'賽季'
+// 017: the game is set in 2086, sixty years after the real calendar. Saved times stay real.
+const stamp=(t,options)=>{
+ const day=new Date(t);day.setUTCFullYear(day.getUTCFullYear()+60)
+ return day.toLocaleDateString('en-US',{timeZone:'Asia/Taipei',month:'short',year:'numeric',...options}).toUpperCase()
+}
 const rankText=rows=>visibleRank(rows)?'#'+visibleRank(rows):'—'
 let distance=-1
 // 016: rivals have no saved portrait, so one of the eight trainer portraits is picked from their dog's id.
@@ -53,16 +57,18 @@ function ranking(){
  const records=distance>=0,v=city.venues[Math.max(0,distance)],mine={name:riderName(),face:c.trainer.avatar}
  const board100=board(c,period)
  const rows=records?courseBoard(c,v.id).map(d=>({dog:d,pt:d.course[v.id],who:mine})):board100.map(r=>({...r,who:rider(r)}))
+ // Daily and weekly boards rank the change, so their numbers carry a sign.
+ const points=n=>records||period===2?fmt(n):sign(n)
  const place=i=>{
   const r=rows[i]
   return '<div class="place p'+(i+1)+(r?.me?' you':'')+'">'+(r?'<div class="champ">'+body(r.dog)+'</div>':'')+
    '<div class="block"><b class="medal">'+(i+1)+'<small>'+ordinal[i]+'</small></b>'+
-   (r?hex(r.who.face)+'<div><strong>'+r.who.name+'</strong><em>'+name(r.dog)+'</em><span>'+fmt(r.pt)+' PTS</span></div>':'<div><strong>OPEN</strong></div>')+'</div></div>'
+   (r?hex(r.who.face)+'<div><strong>'+r.who.name+'</strong><em>'+name(r.dog)+'</em><span>'+points(r.pt)+' PTS</span></div>':'<div><strong>OPEN</strong></div>')+'</div></div>'
  }
  const line=(r,i)=>'<div class="entry '+(r.me?'you':'')+'"><strong>'+(i+1)+'</strong>'+hex(r.who.face)+
-  '<div><b>'+r.who.name+'</b><em>'+name(r.dog)+'</em><small>'+types[r.dog.type]+' / '+r.dog.stars+'★</small></div><span>'+fmt(r.pt)+' <small>PTS</small></span></div>'
+  '<div><b>'+r.who.name+'</b><em>'+name(r.dog)+'</em><small>'+types[r.dog.type]+' / '+r.dog.stars+'★</small></div><span>'+points(r.pt)+' <small>PTS</small></span></div>'
  const me=board100.findIndex(r=>r.me),row=board100[me],ahead=board100[Math.min(me,100)-1]
- return '<div class="podium"><div class="flag"></div><div class="heading">'+btn('‹ BACK','back','cut')+
+ return '<div class="podium"><div class="heading">'+btn('‹ BACK','back','cut')+
   '<p><b>'+(records?v.name+' '+v.meters+'m':'RANKING')+'</b>'+(records||period===2?seasonEN()+' SEASON':periods[period]+' BOARD')+'</p></div>'+
   '<div class="steps">'+[1,0,2].map(place).join('')+'</div></div>'+
   '<div class="switch">'+btn('TRAINERS','monthly',records?'':'on')+btn('TRACK RECORDS','courses',records?'on':'')+'</div>'+
@@ -70,40 +76,48 @@ function ranking(){
   '<div class="entries">'+rows.slice(3,100).map((r,i)=>line(r,i+3)).join('')+(records&&!rows.length?'<p>No results on this track this month.</p>':'')+'</div>'+
   (records?'<div class="pinned go">'+btn('RACE THIS TRACK','coursego','cut primary wide')+'</div>':
   '<div class="pinned"><small>YOUR RANK</small>'+(me>0?'<i>'+fmt(ahead.pt-row.pt)+' PTS TO #'+Math.min(me,100)+'</i>':'')+
-  '<div class="entry"><strong>'+(me<100?me+1:'—')+'</strong>'+hex(c.trainer.avatar)+'<div><b><u>YOU</u> '+riderName()+'</b><em>'+name(row.dog)+'</em><small>'+types[row.dog.type]+' / '+row.dog.stars+'★</small></div><span>'+fmt(row.pt)+' <small>PTS</small></span></div></div>')
+  '<div class="entry"><strong>'+(me<100?me+1:'—')+'</strong>'+hex(c.trainer.avatar)+'<div><b><u>YOU</u> '+riderName()+'</b><em>'+name(row.dog)+'</em><small>'+types[row.dog.type]+' / '+row.dog.stars+'★</small></div><span>'+points(row.pt)+' <small>PTS</small></span></div></div>')
 }
+const statIcons=[icons[2],'M7 3H17V9Q17 14 12 15Q7 14 7 9ZM7 5H3Q3 10 7 11M17 5H21Q21 10 17 11M12 15V19M8 21H16','M5 5L12 9L19 5M5 11L12 15L19 11M5 17L12 21L19 17',icons[5],icons[3]]
+const glyph=path=>'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
+// 017: the profile keeps five totals, the top dog, the top five and the monthly settlements.
 function trainer(){
- const {avatar,joined}=c.trainer,rows=board(c,2),s=trainerStats(c)
- const best=k=>c.dogs.reduce((a,b)=>a[k]>=b[k]?a:b)
- return row(btn('‹ 主頁','tab0'),'<b>訓狗師檔案</b>')+
- '<div class="trainer">'+portrait(avatar)+'<form id="trainerName"><input aria-label="訓狗師名字" required value="'+trainerName()+'"><button>改名</button></form></div>'+
- '<div class="faces">'+Array.from({length:8},(_,i)=>'<button data-a="avatar'+i+'" aria-label="頭像 '+(i+1)+'" aria-pressed="'+(avatar===i)+'">'+portrait(i)+'</button>').join('')+'</div>'+
- title('賽季成績',season())+'<section class="metrics">'+
- [['團隊積分',fmt(rows.find(r=>r.me).pt)],['目前排名',rankText(rows)],['總場次',s.runs],['勝率 · 前三',s.topRate.toFixed(1)+'%'],['冠軍比例',s.winRate.toFixed(1)+'%'],['冠軍次數',s.wins],['前三次數',s.podiums],['最高星等',name(best('stars'))+' · '+best('stars').stars+'★'],['最佳夥伴',name(best('bond'))+' ♥'+best('bond').bond]].map(([l,v])=>'<div><small>'+l+'</small><b>'+v+'</b></div>').join('')+
- '</section><small>加入日期　'+(joined?stamp(joined):'舊存檔無日期')+'</small>'+
- (!joined?'<small>舊版僅計可查證的前三名紀錄，歷史比例可能偏低。</small>':'')+
- title('歷月結算','排名 ／ 前三次數')+(c.seasons.map(h=>row(stamp(h.end-28800001,true),(h.rank<=100?'#'+h.rank:'—')+'　／　'+(h.top??0)+' 次')).join('')||'<small>尚無月結紀錄</small>')+
- title('我的賽犬','冠軍犬另標示')+'<div class="members">'+c.dogs.map(p=>btn(face(p)+stars(p)+'<strong>'+name(p)+'</strong><small>'+(p.wins?'冠軍':'')+(p.ice?' 冰凍':'')+'</small>','detail'+p.id,'member')).join('')+'</div>'
+ const {avatar,joined}=c.trainer,s=trainerStats(c),ranked=topDogs(c),top=ranked[0]
+ const points=board(c,2).find(r=>r.me).pt
+ return '<section class="card">'+portrait(avatar)+'<div class="bio"><h1>'+riderName()+btn(glyph('M4 20L5 15L16 4L20 8L9 19ZM13 7L17 11'),'edit','pen').replace('<button','<button aria-label="Edit name and portrait"')+'</h1>'+
+ '<small>JOINED <b>'+(joined?stamp(joined,{day:'numeric'}):'UNKNOWN')+'</b></small></div>'+
+ '<div class="totals">'+[['DOGS',s.dogs],['WINS',s.wins],['TEAM PTS',points],['RACES',s.runs],['TRAININGS',s.trainings]].map(([l,v],i)=>'<div>'+glyph(statIcons[i])+'<b>'+fmt(v)+'</b><small>'+l+'</small></div>').join('')+'</div></section>'+
+ '<button data-a="detail'+top.id+'" class="topdog">'+face(top)+'<i>TOP<br>DOG</i><div><strong>'+name(top)+'</strong>'+stars(top)+'<small>'+skills[top.type]+' TYPE</small><b>'+fmt(top.elo)+' <em>PTS</em></b></div><u>›</u></button>'+
+ title('TOP 5 DOGS','By season points')+'<div class="five">'+ranked.slice(0,5).map((d,i)=>
+  '<button data-a="detail'+d.id+'"><strong>0'+(i+1)+'</strong>'+face(d)+'<div><b>'+name(d)+'</b><small>'+sym(d.type)+skills[d.type]+(d.ice?' / FROZEN':'')+'</small></div><span>'+fmt(d.elo)+' <small>PTS</small></span><u>›</u></button>').join('')+'</div>'+
+ title('MONTHLY SETTLEMENT','History')+'<div class="months">'+(c.seasons.map(h=>{
+  const [month,year]=stamp(h.end-28800001).split(' ')
+  return '<div><em>'+month+'<small>'+year+'</small></em><p><b>RANK '+(h.rank<=100?'#'+h.rank:'—')+'</b><small>'+(h.top??0)+' TOP 3 FINISHES</small></p><p><b>+'+fmt(h.g)+' G</b><small>+'+h.n+' NEON</small></p>'+(h.pt==null?'':'<p><b>'+fmt(h.pt)+'</b><small>TEAM PTS</small></p>')+'</div>'
+ }).join('')||'<p class="none">The first settlement arrives when this month ends.</p>')+'</div>'
+}
+function editor(){
+ receipt('EDIT PROFILE','<form id="trainerName"><input aria-label="Trainer name" required maxlength="16" value="'+riderName()+'">'+
+  '<div class="faces">'+Array.from({length:8},(_,i)=>'<button type="button" data-a="avatar'+i+'" aria-label="Portrait '+(i+1)+'" aria-pressed="'+(c.trainer.avatar===i)+'">'+portrait(i)+'</button>').join('')+'</div>'+
+  '<button type="submit" class="primary wide">SAVE</button></form>','CANCEL',' ')
 }
 const toolsPath=[
  'M3 5L9 12L3 19M9 5L15 12L9 19M15 5L21 12L15 19',
  'M4 21V14L2 9L5 3L9 7L14 8L18 11L16 14H12L11 21ZM20 15V21M17 18H23',
  'M10 3H14L15 6L18 5L20 8L18 11V13L20 16L18 19L15 18L14 21H10L9 18L6 19L4 16L6 13V11L4 8L6 5L9 6ZM12 9L15 12L12 15L9 12Z']
-// 011: the home page is English only. Other pages keep their copy until their own batch.
 const EN={
  moods:{'♡ 想你了':'Misses you','☁ 觀望中':'Watching','♥ 興高采烈':'Thrilled','♥ 開心':'Happy','♡ 放鬆':'Relaxed'},
  replies:['Paws the ground, ready to go!','Rests its chin on your hand.','Looks away, but the tail keeps wagging.','Takes a careful sniff and relaxes.','Tilts its head and circles you.']}
 // The default trainer name is stored in Chinese. Translate it for display only, never in the save.
 const riderName=()=>c.trainer.name==='訓狗師'?'Rider':trainerName()
-const seasonEN=()=>new Date(c.ends[2]-28800001).toLocaleDateString('en-US',{timeZone:'Asia/Taipei',month:'short',year:'numeric'}).toUpperCase()
+const seasonEN=()=>stamp(c.ends[2]-28800001)
 // Analog dials: 240 degree sweep, zero at lower left, full scale is the stat cap.
 // 014: photographed dials. Centres and the 0..max sweep are measured on gauge-faces-v3.webp.
 // The faces are slightly tall ellipses, so each one is widened back to a circle before the needle is placed.
 const dials=[243,696.5,1147.5,1593.5,2048.5],sweepAngle=120.5
 // Only the red shaft is cut from gauge-needle.webp; the hub printed on each face covers its root.
 const shaft='<clipPath id="shaft"><path d="M797 218H803L819 500L831 845H765L779 500Z"/></clipPath>'
-function meters(d){
- return '<div class="meters">'+btn('i','stats','about').replace('>i<',' aria-label="About the five stats">i<')+skills.map((label,i)=>{
+function meters(d,labels=skills){
+ return '<div class="meters">'+btn('i','stats','about').replace('>i<',' aria-label="About the five stats">i<')+labels.map((label,i)=>{
   const angle=sweepAngle*(2*Math.min(1,d.stats[i]/cfg.cap)-1),x=dials[i]
   return `<div class="${i===d.type?'top':''}"><svg viewBox="${x-239} 285 478 478" aria-hidden="true">${i?'':shaft}<clipPath id="dial${i}"><circle cx="${x}" cy="524" r="236"/></clipPath><g clip-path="url(#dial${i})"><image transform="translate(${x} 0) scale(1.066 1) translate(${-x} 0)" width="2288" height="1088" href="design/assets/gauge-faces-v3.webp"/></g>${i===d.type?`<circle class="accent" cx="${x}" cy="524" r="244"/>`:''}<g class="needle" transform="rotate(${angle.toFixed(1)} ${x} 524)"><image clip-path="url(#shaft)" transform="translate(${x} 524) scale(.3 .165) translate(-800 -1190)" width="1600" height="1600" href="design/assets/gauge-needle.webp"/></g></svg><b>${fmt(d.stats[i])}</b><small>${sym(i)}${label}</small></div>`
  }).join('')+'</div>'
@@ -121,20 +135,18 @@ function lack(key,need){
  dialog.classList.add('lack')
 }
 function home(d){
- const rows=board(c,2),first=rows[0],me=rows.find(r=>r.me),claimed=c.claim===c.ends[0]
+ const rows=board(c,2),me=rows.find(r=>r.me),claimed=c.claim===c.ends[0]
  const tool=(i,l,a)=>btn('<svg viewBox="0 0 24 24"><path d="'+toolsPath[i]+'"/></svg>'+l,a,'tool')
  const complete=!d.left||d.stats.every(n=>n>=limit(d))
  return `<div class="mast">
  ${btn('<b>'+seasonEN()+'</b><em>SEASON</em><span>RANK <strong>'+rankText(rows)+'</strong> '+fmt(me.pt)+' PT</span>','ladder','season')}</div>
  <div class="hero pit">
  <button data-a="touch" aria-label="Pet your dog or swipe to swap" class="displayDog">${body(d)}</button>
- <div class="rails">${tool(0,'SWAP','swap')}</div>
  <div class="rails right">${tool(1,'RECRUIT','recruit')}${tool(2,'MODS','detail'+d.id)}</div></div>
  ${btn('<svg viewBox="0 0 24 24"><path d="M12 1L23 12L12 23L1 12ZM12 8V16M8 12H16"/></svg>INTERACT','tab1','interact')}
- <div class="plate"><b>${d.nickname?name(d):name(d).replace(/#.*/,'<em>$&</em>')}</b> ${stars(d)}<small>CLASS: ${skills[d.type]}</small></div>
+ <div class="ident"><div class="plate"><b>${d.nickname?name(d):name(d).replace(/#.*/,'<em>$&</em>')}</b> ${stars(d)}<small>CLASS: ${skills[d.type]}</small></div>${tool(0,'SWAP','swap')}</div>
  <div class="info"><div class="condition">${btn('<small>MOOD</small><b>'+EN.moods[mood(d,c.ends[0])]+' <span>BOND '+d.bond+'</span></b>','tab1','bond')}<div><small>TRAINING</small><b>${complete?'Complete':fmt(d.left)+' left'}</b></div>${btn('<small>DAILY</small><b>'+(claimed?'Claimed':'Claim')+'</b>','claim','daily',claimed)}</div>
- ${meters(d)}</div>
- ${btn('<em>//</em> MONTHLY LEADER <b>'+(first.me?riderName():first.name)+'</b><span>'+fmt(first.pt)+' PT</span><i>›</i>','ladder','leading')}
+ ${meters(d,short)}</div>
  ${btn('TRAIN<svg viewBox="0 0 48 24"><path d="M2 2H9L17 12L9 22H2L10 12ZM17 2H24L32 12L24 22H17L25 12ZM32 2H39L47 12L39 22H32L40 12Z"/></svg>','tab3','train')}`
 }
 function swap(){
@@ -274,28 +286,25 @@ function menu(id,label,options,selected){
  return '<select id="'+id+'" aria-label="'+label+'">'+options.map((v,i)=>'<option value="'+i+'" '+(i===selected?'selected':'')+'>'+v+'</option>').join('')+'</select>'
 }
 function team(){
- const count=active(c).length, dogs=roster(c,filters)
- const cards=dogs.map(p=>{
-  const badges=[c.id===p.id?'展':'',racer(c)===p?'賽':''].join('')
-  const status=p.ice?'冰凍':badges?' · '+(c.id===p.id?'展示犬 ':'')+(racer(c)===p?'出賽犬':''):''
-  const value=fmt(total(p))
+ const live=active(c),shown=c.dogs.find(p=>p.id===c.id)
+ const cards=roster(c,filters).map(p=>{
+  const tags=[c.id===p.id?'SHOW':'',racer(c)===p?'RACE':''].filter(Boolean)
+  const value=fmt(filters.sort===2?total(p):p.elo)
   return `<button data-a="detail${p.id}" class="member unit type${p.type} ${p.ice?'frozen':''}"
-    aria-label="${name(p)}，${p.stars} 星，戰力 ${value}，${skills[p.type]}${status}">
+    aria-label="${name(p)}, ${p.stars} stars, ${value} ${filters.sort===2?'power':'points'}, ${skills[p.type]}${p.ice?', frozen':''}${tags.map(t=>t==='SHOW'?', on display':', racer').join('')}">
     ${face(p)}${stars(p)}
-    ${badges?'<i>'+badges+'</i>':''}
+    ${tags.length?'<i>'+tags.join('<br>')+'</i>':''}
     <strong>${name(p)}</strong><small><b>${value}</b><span>${short[p.type]}</span></small>
    </button>`
  }).join('')
- return '<div class="squad"><section class="power">'+
- '<div class="crest">'+face(c.dogs.find(p=>p.id===c.id))+'</div>'+
- '<div>犬隊總戰力<b>'+fmt(power(c))+'</b></div>'+
- '<div class="capacity">'+count+' / '+cfg.roster+' 現役<small>現役戰力前五名合計</small></div></section>'+
- '<div class="actions lineup">'+btn('現役　'+count,'list0',filters.ice?'':'on')+btn('冰凍　'+(c.dogs.length-count),'list1',filters.ice?'on':'')+'</div>'+
- '<div class="pickers"><label>篩選　型別'+menu('filter','型別',['全部型別',...skills],filters.type+1)+'</label>'+
- '<label>星等'+menu('star','星等',['全部星等','1 星','2 星','3 星','4 星','5 星'],filters.star)+'</label>'+
- '<label>排序'+menu('sort','排序',['本月積分 ↓','星等 ↓','戰力 ↓'],filters.sort)+'</label></div>'+
- (filters.ice&&count>=cfg.roster?'<p class="gold">現役已滿，請先冰凍其他犬再解凍。</p>':'')+
- (cards?'<div class="members">'+cards+'</div>':'<p>目前沒有符合條件的犬隻。</p>')+'</div>'
+ return '<div class="squad"><section class="power">'+face(shown)+
+ '<small>TEAM POWER</small><b>'+fmt(power(c))+'</b><div><span>ACTIVE '+live.length+' / '+cfg.roster+'</span><span>TOP 5 COMBINED</span></div></section>'+
+ '<div class="switch">'+btn('ACTIVE '+live.length,'list0',filters.ice?'':'on')+btn('FROZEN '+(c.dogs.length-live.length),'list1',filters.ice?'on':'')+'</div>'+
+ '<div class="pickers">'+menu('filter','Type',['TYPE: ALL',...short.map(v=>'TYPE: '+v)],filters.type+1)+
+ menu('star','Stars',['STARS: ALL',...[1,2,3,4,5].map(v=>'STARS: '+v+'★')],filters.star)+
+ menu('sort','Sort',['SORT: SEASON PTS','SORT: STARS','SORT: POWER'],filters.sort)+'</div>'+
+ (filters.ice&&live.length>=cfg.roster?'<p>The active roster is full. Freeze a dog before thawing another.</p>':'')+
+ (cards?'<div class="members">'+cards+'</div>':'<p>No dogs match these filters.</p>')+'</div>'
 }
 let detailId,returnPage=0,drawType=0,batch=[],reveal=0,mode='single',skipRig
 const intro=['See you on the line. I came to win.','Where you go, I go.','Let us be clear. I run because I want to.','Stay close and I will run.','Is that a track behind that door?']
@@ -316,7 +325,7 @@ function detail(){
  '<section class="spec dossier">'+face(d)+
  row('<b>CLASS: '+skills[d.type].toUpperCase()+' / BOND '+d.bond+'</b>','<b class="gold">TOTAL '+fmt(total(d))+'</b>')+
  meters(d)+'<p>Training +'+cfg.growth[d.stars-1]+'% / Stat cap '+fmt(limit(d))+'</p>'+
- '<small>This month '+fmt(d.pts[2])+' PT | '+d.runs+' races | '+d.wins+' wins'+(d.legacyRuns?' (since 005)':'')+'</small></section>'+
+ '<small>Season points '+fmt(d.elo)+' | '+d.runs+' races | '+d.wins+' wins'+(d.legacyRuns?' (since 005)':'')+'</small></section>'+
  '<div class="actions">'+btn(show?'ON DISPLAY':'SET DISPLAY','select'+d.id,'cut '+(show?'on':''),show||d.ice)+
  btn(ready?'RACING':'SET RACER','ready'+d.id,'cut '+(ready?'on':''),ready||d.ice)+'</div>'+
  '<div class="actions">'+btn('TRAIN','visit3','cut',d.ice)+btn('INTERACT','visit1','cut',d.ice)+
@@ -339,12 +348,10 @@ function cost(key,value){
 const crop=(file,w,h,[x,y,cw,ch],view)=>`<svg class="loot" viewBox="${view.join(' ')}" aria-hidden="true">
  <svg x="${x}" y="${y}" width="${cw}" height="${ch}" viewBox="${x} ${y} ${cw} ${ch}"><image width="${w}" height="${h}" href="design/${file}.webp"/></svg></svg>`
 const cells=[[31,352],[377,711],[732,1069],[1091,1433],[1456,1821],[1841,2262]]
-// [x, y, width, height] of each pile, and the width of the window it is shown in.
-const piles=[[136,325,316,152,520],[774,242,204,264,520],[1249,276,460,228,620],[5,774,540,406,660],[560,717,585,491,710],[1147,612,645,612,860]]
 function currencyArt(key,i){
  if(key==='n'){const [l,r]=cells[i];return crop('neon-energy-cells',2288,1088,[l,350,r-l,389],[l,350,r-l,389])}
- const [x,y,w,h,view]=piles[i]
- return crop('assets/gold-coins-v2',1792,1344,[x,y,w,h],[x+w/2-view/2,y+h/2-view*.365,view,view*.73])
+ // One ready-made picture per tier, cut by tools/cut-016-fix.py.
+ return crop('assets/cut/gold-'+(i+1),400,292,[0,0,400,292],[0,0,400,292])
 }
 // 016: single, stack and crate for each supply, from supplies-qty-v4.webp. The last number widens the window.
 const stacks={
@@ -384,9 +391,8 @@ function drawPage(){
  const {prices,rates,pity,pityMin,batchMin}=cfg
  const progress=c.draws%pity
  const offer=(i,label,act,price,line)=>btn('<i class="badge" style="--i:'+i+'"></i><b>'+label+'</b><span>'+price+' NEON</span><small>'+line+'</small>',act,i===2?'featured':'')
- return `<section class="sanctuary"><div class="intro">${btn('‹ BACK','close','cut')}<h1>RECRUIT</h1><p>NEW DOGS. NEW POSSIBILITIES.</p></div>
- <div class="waiting">${partner}</div>
- <div class="deal"><p class="motto"><em>//</em> EVERY DOG HERE CHOOSES TO RACE <em>//</em></p>
+ return `<section class="sanctuary"><div class="intro">${btn('‹ BACK','close','cut')}</div>
+ <div class="deal">
  <div class="pity"><b>${pityMin}★+ GUARANTEED IN ${pity-progress}</b><span>${progress} / ${pity}</span><progress value="${progress}" max="${pity}" aria-label="Guarantee progress"></progress></div>
  <div class="offers">${offer(0,'RANDOM','draw',prices.single,'One partner, any class')}${offer(1,'CHOOSE TYPE','types',prices.target,'You choose the class')}${offer(2,'10-DRAW','ten',prices.ten,'Includes one '+batchMin+'★+')}</div></div></section>
  ${title('ODDS','Test values')}
@@ -583,8 +589,8 @@ function rivals(){
  const d=runner()
  const power=d.stats.reduce((sum,v,j)=>sum+v*venue().weights[j]/100,0)
  const tier=Math.min(4,Math.floor(power/2000))
- return [0,1,2].map(j=>{
-  const rival=dog(31+j+3*tier,(track+j+tier)%5,(track+3)*(j+17+tier)*7121)
+ return Array.from({length:9},(_,j)=>{
+  const rival=dog(31+j+9*tier,(track+j+tier)%5,(track+3)*(j+17+tier)*7121)
   rival.stars=rival.stage=tier+1
   return rival
  })
@@ -597,7 +603,7 @@ function cityMap(){
   plate('casino',city.casino.spot,'casino','Casino')+'</section>'
 }
 function venuePage(){
- const t=venue(),w=t.weights,best=w.indexOf(Math.max(...w)),d=runner()
+  const t=venue(),w=t.weights,best=w.indexOf(Math.max(...w)),d=runner()
  return '<div class="lane">'+row(btn('‹ BACK','tab5','cut'),'<b class="gold">'+t.zone.toUpperCase()+'</b>')+
  '<h1>'+t.name+' <em>'+t.kind+'</em></h1>'+
  '<div class="facts">'+[['LENGTH',t.meters+' m'],['SURFACE',t.surface],['CURVES',t.curve+'%'],['WEATHER',t.weather]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'+
@@ -605,7 +611,8 @@ function venuePage(){
  '<div class="weigh">'+w.map((v,i)=>'<div>'+sym(i)+'<b>'+v+'%</b><small>'+short[i]+'</small></div>').join('')+'</div>'+
  title('YOUR RACER','Home display stays the same')+
  '<div class="entrant">'+face(d)+'<div><select aria-label="Racer" id="choose">'+active(c).map(p=>'<option value="'+p.id+'" '+(p===d?'selected':'')+'>'+name(p)+' / '+short[p.type]+' / '+p.stage+'★</option>').join('')+'</select>'+stars(d)+' <span>'+fmt(total(d))+' TOTAL</span></div></div>'+
- '<div class="versus">'+rivals().map(p=>'<div>'+face(p)+'<b>'+name(p)+'</b><small>'+short[p.type]+' / '+p.stage+'★</small></div>').join('')+'</div>'+
+ '<div class="stakes"><div><small>YOUR PTS</small><b>'+fmt(d.elo)+'</b></div><div><small>FIELD AVERAGE</small><b>'+fmt(t.field)+'</b></div><div><small>1ST / LAST</small><b>'+sign(eloChange(d.elo,t.field,1,d.seasonRuns))+' / '+sign(eloChange(d.elo,t.field,10,d.seasonRuns))+'</b></div></div>'+
+ '<div class="versus">'+rivals().map(p=>'<div>'+face(p)+'<small>'+short[p.type]+'</small></div>').join('')+'</div>'+
  btn('RACE / '+fmt(t.fee)+' G','go','cut primary wide')+
  (c.last?btn('LAST RESULT','result','cut wide'):'')+
  title('BOARDS','One race counts for all three')+
@@ -613,49 +620,56 @@ function venuePage(){
  (c.history.length?title('SETTLED','Latest 30')+c.history.map(r=>row('<span>'+periods[r.k]+' '+(r.rank<=100?'#'+r.rank:'—')+'</span>','<b>+'+fmt(r.g)+' G / +'+r.n+' N</b>')).join(''):'')+'</div>'
 }
 let stake=0,won=0
-const prize=i=>'<i class="prize" style="--i:'+i+'"></i>'
+const prize=(i,hit)=>'<i class="prize'+(hit?' hit':'')+'" style="--i:'+i+'"></i>'
+const idleGrid=[0,1,2,3,4,2,3,0,5,6,4,6,7,5,1]
+const lastGrid=()=>c.roll?.grid??idleGrid
+const reel=(grid,i,hits=[])=>[0,1,2].map(row=>prize(grid[row*5+i],hits.includes(row*5+i))).join('')
+const path=(line,count=5)=>casinoGame.lines[line].slice(0,count).map((row,i)=>(i*10+5)+','+(row*10+5)).join(' ')
 function casino(){
- const {bets}=casinoGame,bet=bets[stake],line=c.roll?.line??[1,2,0]
+ const {bets,lines}=casinoGame,bet=bets[stake],grid=lastGrid(),wins=won?casinoWins(grid):[]
+ const hits=wins.flatMap(w=>lines[w.line].slice(0,w.count).map((row,i)=>row*5+i))
  return '<section class="hall">'+btn('‹ BACK','tab5','cut leave')+
- '<div class="cabinet '+(won?'won':'')+'"><div class="drums">'+line.map(i=>'<div class="drum"><div>'+prize(i)+'</div></div>').join('')+'</div><hr>'+
- '<button data-a="roll" class="lever" aria-label="Pull the lever"></button></div>'+
- '<div class="desk"><div class="readout"><small>WIN PAYOUT</small><b id="won">'+fmt(won)+'</b></div>'+
- '<div class="readout"><small>BET</small><div>'+btn('−','less','',!stake)+'<b>'+fmt(bet)+'</b>'+btn('+','more','',stake===bets.length-1)+'</div></div>'+
- '<div class="keys">'+btn('PAYTABLE','paytable','cut')+btn('MAX BET','maxbet','cut')+'</div>'+
- '<button data-a="roll" class="spin" aria-label="Spin"><small>'+fmt(bet)+' G</small></button></div></section>'
+ '<div class="cabinet '+(won?'won':'')+'"><div class="drums">'+[0,1,2,3,4].map(i=>'<div class="drum"><div>'+reel(grid,i,hits)+'</div></div>').join('')+
+ '<svg viewBox="0 0 50 30" preserveAspectRatio="none">'+wins.map(w=>'<polyline points="'+path(w.line,w.count)+'"/>').join('')+'</svg></div>'+
+ '<button data-a="roll" class="lever" aria-label="Pull the lever"></button>'+
+ '<div class="desk"><div class="readout"><small>BET</small><b>'+fmt(bet)+'</b><div>'+btn('−','less','',!stake)+btn('+','more','',stake===bets.length-1)+'</div></div>'+
+ '<div class="readout"><small>WIN PAYOUT</small><b id="won">'+fmt(won)+'</b><small class="tally">'+(wins.length?wins.length+(wins.length>1?' LINES':' LINE'):'10 LINES')+'</small></div>'+
+ '<div class="keys">'+btn('PAY<br>TABLE','paytable','cut')+btn('MAX<br>BET','maxbet','cut')+'</div>'+
+ '<button data-a="roll" class="spin" aria-label="Spin"></button></div></div></section>'
 }
 function paytable(){
- const {symbols}=casinoGame
- receipt('PAYTABLE','<div class="pays">'+symbols.map((s,i)=>({...s,i})).sort((a,b)=>b.three-a.three).map(s=>
-  '<div>'+prize(s.i)+'<span>'+s.name+'</span><b>×'+s.three+(s.two?'<small>PAIR ×'+s.two+'</small>':'')+'</b></div>').join('')+'</div>'+
-  '<p>Three alike on the line pay the bet times the number shown. Two tags or two flags pay ×2. Bets and prizes are G only and never change your dogs.</p>','CLOSE')
+ const {symbols,lines}=casinoGame,times=n=>'×'+n/lines.length
+ receipt('PAYTABLE','<div class="pays"><div><i></i><span></span><b>3</b><b>4</b><b>5</b></div>'+symbols.map((s,i)=>({...s,i})).sort((a,b)=>b.pays[2]-a.pays[2]).map(s=>
+  '<div>'+prize(s.i)+'<span>'+s.name+'</span>'+s.pays.map(v=>'<b>'+times(v)+'</b>').join('')+'</div>').join('')+'</div>'+
+  '<div class="routes">'+lines.map((_,i)=>'<svg viewBox="0 0 50 30"><path d="M10 0V30M20 0V30M30 0V30M40 0V30M0 10H50M0 20H50"/><polyline points="'+path(i)+'"/></svg>').join('')+'</div>'+
+  '<p>Ten lines, always on. Three or more alike from the left reel pay the whole bet times the number shown, and all winning lines add up. Bets and prizes are G only and never change your dogs.</p>','CLOSE')
 }
 async function roll(){
- const bet=casinoGame.bets[stake],before=c.g,old=c.roll?.line??[1,2,0]
+ const bet=casinoGame.bets[stake],before=c.g,old=lastGrid()
  const result=casinoRoll(c,bet)
  if(!result)return lack('g',bet)
  // The result is saved first, so leaving early cannot change it.
  save();busy=true;won=0
  $('header .gold').textContent='◈ '+fmt(before-bet)+' G'
- $('#won').textContent='0';$('.cabinet').classList.remove('won')
+ $('#won').textContent='0';$('.tally').textContent='10 LINES';$('.cabinet').classList.remove('won');$('.drums svg').innerHTML=''
  main.querySelectorAll('.hall button').forEach(el=>el.disabled=true)
  await Promise.all([...document.querySelectorAll('.drum>div')].map((strip,i)=>{
-  const n=10+i*5
-  strip.innerHTML=prize(old[i])+Array.from({length:n-1},(_,k)=>prize((old[i]+3*k+i+1)%8)).join('')+prize(result.line[i])
-  return strip.animate([{transform:'none'},{transform:'translateY(-'+n*100+'%)'}],{duration:900+i*420,easing:'cubic-bezier(.25,.1,.2,1.02)',fill:'forwards'}).finished
+  const n=9+i*4
+  strip.innerHTML=reel(old,i)+Array.from({length:n-3},(_,k)=>prize((old[i]+3*k+i+1)%8)).join('')+reel(result.grid,i)
+  return strip.animate([{transform:'none'},{transform:'translateY(-'+n*100/3+'%)'}],{duration:800+i*280,easing:'cubic-bezier(.25,.1,.2,1.02)',fill:'forwards'}).finished
  }))
  won=result.g;busy=false;render()
 }
 async function run(d){
  const t=venue()
  if(c.g<t.fee)return lack('g',t.fee)
- const r=race(c,d,t,calendar(),Math.random,rivals())
+ const r=race(c,d,t,Math.random,rivals())
  if(!r)return
  r.city=city.id;save();busy=true;header();scrollTo(0,0)
  main.innerHTML=title(t.name+' '+t.kind,t.meters+' M')+'<div class="road">'+[d,...rivals()].map((p,i)=>'<div><small>'+(i?'CPU '+i:'YOU')+'　'+name(p)+'</small>'+hound(p,'moving')+'</div>').join('')+'</div>'
  $('.road').style.setProperty('--road',t.theme)
  const duration=Math.min(14000,4500+1600*t.difficulty)
- const order=[0,1,2,3].sort((a,b)=>r.scores[b]-r.scores[a])
+ const order=r.scores.map((_,i)=>i).sort((a,b)=>r.scores[b]-r.scores[a])
  const runners=[...document.querySelectorAll('.road svg')]
  const focus=d.commands.reduce((a,b)=>a+b,0)/300
  const start=performance.now()
@@ -666,7 +680,7 @@ async function run(d){
     // Learned focus affects the opening stride only. Final order follows the score.
     const launch=i===0?focus*.035*Math.sin(Math.PI*Math.min(1,t/.35)):0
     let progress=t<.7?launch+t*1.12+.045*Math.sin(t*14+i*2)*Math.sin(t/.7*Math.PI):
-     .784+(t-.7)*(.93-.085*order.indexOf(i))
+     .784+(t-.7)*(.93-.05*order.indexOf(i))
     if(i===0&&r.burst){
      const late=cfg.late
      progress-=.13*(t<late?t/late:Math.max(0,1-(t-late)/.15))
@@ -689,7 +703,7 @@ function result(){
  const r=c.last,d=c.dogs.find(x=>x.id===r.id),v=city.venues.find(x=>x.id===r.venue?.id)
  return title('RESULT','FINISH / '+(r.venue?.meters??tracks[r.i][1])+' M')+
  '<section class="finish"><small>'+(v?v.name+' '+v.kind:'TRACK '+(r.i+1))+'</small><strong>#'+r.rank+'</strong>'+body(d)+profile(d)+(r.states?'<b class="gold">'+form[r.states[0].label]+' ×'+r.states[0].factor.toFixed(2)+'</b>':'')+'<p>'+(r.burst?'COMEBACK! It was not over yet.':EN.replies[d.trait])+'</p></section>'+
- '<section>'+row('Prize','<b>+'+fmt(r.prize)+' G</b>')+row('Entry fee','<b>−'+fmt(r.fee)+' G</b>')+row('Daily / Weekly / Monthly','<b>+'+r.pt+' / +'+r.weekly+' / +'+r.pt+' PTS</b>')+row(periods[period]+' rank','<b>'+rankText(board(c,period))+'</b>')+'</section><div class="actions">'+btn('RANKING','rank','cut')+btn('RACE AGAIN','again','cut primary')+'</div>'
+ '<section>'+row('Prize','<b>'+sign(r.prize)+' G</b>')+row('Entry fee','<b>−'+fmt(r.fee)+' G</b>')+row('Track record points','<b>'+sign(r.pt)+'</b>')+(r.season?row('Season points','<b>'+fmt(r.season.from)+' → '+fmt(r.season.to)+' ('+sign(r.season.to-r.season.from)+')</b>'):'')+row(periods[period]+' rank','<b>'+rankText(board(c,period))+'</b>')+'</section><div class="actions">'+btn('RANKING','rank','cut')+btn('RACE AGAIN','again','cut primary')+'</div>'
 }
 function render(){
  settle(c);save();header()
@@ -699,8 +713,8 @@ function render(){
  $('nav [data-a=tab'+selected+']').setAttribute('aria-current','page')
  main.innerHTML=[home,yard,team,training,shop,cityMap,result,venuePage,casino,detail,drawPage,received,trainer,ranking][page](current())
  document.body.dataset.base=c.homeBase
- document.body.classList.toggle('hard',[1,3,4,5,6,7,8,9,10,11,13].includes(page))
- document.body.classList.toggle('over',[0,5,10,11,13].includes(page))
+ document.body.classList.toggle('hard',page!==0)
+ document.body.classList.toggle('over',[0,3,5,8,10,11,13].includes(page))
  if(page===1){
   scene=stage($('.field'),body(current()),flyer('disc'),flyer('food'))
   startSweep()
@@ -734,8 +748,10 @@ document.onsubmit=e=>{
  if(e.target.id==='trainerName'){
   e.preventDefault()
   const value=e.target.querySelector('input').value.trim()
-  if(!value)return note('請輸入名字')
-  c.trainer.name=value;render();note('訓狗師名字已儲存');return
+  if(!value)return
+  c.trainer.name=value
+  c.trainer.avatar=+e.target.querySelector('[aria-pressed=true]').dataset.a.slice(6)
+  e.target.closest('dialog').close();render();return
  }
  if(e.target.id!=='rename')return
  e.preventDefault()
@@ -759,7 +775,8 @@ document.onclick=e=>{
  case 'course':distance=i;break
  case 'coursego':track=distance;entrant=racer(c).id;page=7;break
  case 'trainer':page=12;break
- case 'avatar':c.trainer.avatar=i;break
+ case 'edit':return void editor()
+ case 'avatar':button.parentNode.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el===button));return
  case 'touch':
   if(ignoreTap){ignoreTap=false;return}
   d.lastContact=c.ends[0]

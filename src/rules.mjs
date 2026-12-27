@@ -31,6 +31,12 @@ export const cfg={
   stock:[[1,8000],[5,32000],[15,80000]]
  }
 }
+// 017: season points per docs/POINTS-SYSTEM.md. Index of `scores` is the finishing place.
+export const elo={start:1000,k:32,placement:64,placed:5,keep:.5,scores:[1,.85,.72,.6,.5,.4,.3,.2,.1,0]}
+export const expected=(points,field)=>1/(1+10**((field-points)/400))
+export const eloChange=(points,field,rank,runs)=>Math.round((runs<elo.placed?elo.placement:elo.k)*(elo.scores[rank-1]-expected(points,field)))
+export const softReset=points=>Math.round(elo.start+(points-elo.start)*elo.keep)
+export const topDogs=c=>[...c.dogs].sort((a,b)=>b.elo-a.elo||b.stars-a.stars||total(b)-total(a))
 export const goods={n:'NEON',g:'G',food:'FOOD',disc:'FRISBEE',stock:'BOOST'}
 export const payment={n:null,g:'n',food:'g',disc:'g',stock:'g'}
 export function purchase(c,key,index){
@@ -82,18 +88,23 @@ export function migrate(c){
   d.podiums??=Math.min(d.runs,d.wins+Number(last?.rank===2||last?.rank===3))
   d.course??={}
   d.monthTop??=0
+  // 017: every dog in an older save starts at 1,000. One that already scored this month stays on the monthly board.
+  // The day and week in progress go from 100 per win to the 16 an even win now earns.
+  if(d.elo===undefined)d.pts=[Math.round(d.pts[0]*.16),Math.round(d.pts[1]*.16),d.pts[2]]
+  d.elo??=elo.start
+  d.seasonRuns??=d.pts[2]>0?1:0
  }
  return c
 }
 export function dog(id,type=pick(types.length),seed=pick(2**30),stars=starsFor(()=>seed/2**30)){
  return {id,type,seed,trait:seed%5,breed:(seed>>4)%3,stars,stage:stars,
  stats:skills.map((_,i)=>{const j=i===type?0:1;return cfg.start[j]+(stars-1)*cfg.step[j]}),levels:skills.map(()=>1),left:4500,fg:0,bond:0,
- commands:[0,0,0,0],log:newLog(),course:{},podiums:0,monthTop:0,pts:[0,0,0],runs:0,wins:0,ice:false}
+ commands:[0,0,0,0],log:newLog(),course:{},podiums:0,monthTop:0,pts:[0,0,0],elo:elo.start,seasonRuns:0,runs:0,wins:0,ice:false}
 }
 export function calendar(now=Date.now()){
  const t=now+28800000,d=new Date(t),mid=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())
  const ends=[mid+86400000,mid+(7-(d.getUTCDay()+6)%7)*86400000,Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)]
- return {ends,left:ends.map(e=>e-t),weekend:[0,6].includes(d.getUTCDay())}
+ return {ends,left:ends.map(e=>e-t)}
 }
 export const fresh=()=>({homeBase:drawBase(),trainer:{name:"訓狗師",avatar:0,joined:Date.now()},seasons:[],draws:0,g:20000,n:30,food:5,disc:5,stock:12,dogs:[dog(7)],id:7,ends:calendar().ends,history:[]})
 export const active=c=>c.dogs.filter(d=>!d.ice)
@@ -129,24 +140,28 @@ export function board(c,k){
  const rows=Array.from({length:100},(_,i)=>({
  name:['RUST','NORTH','DELTA','IRON','DUST'][i%5]+(101+i),
  dog:dog(i+101,(i+2)%5,(i+31)*97123),
- pt:Math.round((80+48000*((100-i)/100)**2.4)/[30,4,1][k])}))
- const best=c.dogs.reduce((a,b)=>a.pts[k]>=b.pts[k]?a:b)
- rows.push({name:'你',dog:k===2?c.dogs.find(d=>d.id===c.id)??best:best,pt:c.dogs.reduce((s,d)=>s+d.pts[k],0),me:true})
+ pt:k===2?Math.round(80+48000*((100-i)/100)**2.4):Math.ceil([650,1950][k]*((100-i)/100)**2.4+(100-i)/2)}))
+ // Daily and weekly boards add the season points won and lost in that period, so an idle or losing team stays
+ // below every rival (test values, all above zero). The monthly board adds the season points of every dog that raced this month.
+ const points=d=>k===2?(d.seasonRuns?d.elo:0):d.pts[k]
+ const best=c.dogs.reduce((a,b)=>points(a)>=points(b)?a:b)
+ rows.push({name:'你',dog:k===2?c.dogs.find(d=>d.id===c.id)??best:best,pt:c.dogs.reduce((s,d)=>s+points(d),0),me:true})
  return rows.sort((a,b)=>b.pt-a.pt)
 }
 export function settle(c,cal=calendar()){
  cal.ends.forEach((end,k)=>{
   if(end<=c.ends[k])return
-  const rank=1+board(c,k).findIndex(r=>r.me)
+  const rows=board(c,k),rank=1+rows.findIndex(r=>r.me)
   let n=0,g=0
   if(k===2)[,n,g]=[[1,300,300000],[5,150,150000],[25,75,100000],[50,40,75000],[100,15,50000],[101,0,0]].find(r=>r[0]>=rank)
   if(k===1&&rank<=100)n=rank<=10?10:3
   c.n+=n;c.g+=g
   const record={k,rank,n,g,end:c.ends[k]}
   if(k===2){
+   record.pt=rows[rank-1].pt
    record.top=c.dogs.reduce((sum,d)=>sum+(d.monthTop||0),0)
    c.seasons.unshift(record)
-   for(const d of c.dogs){d.course={};d.monthTop=0}
+   for(const d of c.dogs){d.course={};d.monthTop=0;d.elo=softReset(d.elo);d.seasonRuns=0}
   }
   c.history.unshift(record)
   c.history.length=Math.min(30,c.history.length)
@@ -185,7 +200,7 @@ export function condition(d,rng){
  const delta=(2*rng()-1)*spread
  return {factor:1+delta,label:delta>cfg.good?'狀態絕佳':delta< -cfg.good?'有點緊張':'發揮穩定'}
 }
-export function race(c,d,i,cal=calendar(),rng=Math.random,opponents=[dog(31,0,31),dog(32,1,32),dog(33,2,33)]){
+export function race(c,d,i,rng=Math.random,opponents=Array.from({length:9},(_,j)=>dog(31+j,j%5,31+j))){
  const venue=typeof i==='object'?i:null
  if(venue)i=venue.difficulty
  const fee=venue?.fee??(2+i)*1000
@@ -193,18 +208,21 @@ export function race(c,d,i,cal=calendar(),rng=Math.random,opponents=[dog(31,0,31
  if(d.ice||c.g<fee)return
  const strength=d.stats.reduce((s,v,j)=>s+v*weights[j]/100,0)
  const states=[d,...opponents].map(p=>condition(p,rng))
- const scores=[strength,4200+450*i,5100+420*i,5900+400*i].map((v,j)=>v*states[j].factor+rng()*2600)
+ const scores=[strength,...opponents.map((_,j)=>4200+450*i+(1700-50*i)*j/(opponents.length-1))].map((v,j)=>v*states[j].factor+rng()*2600)
  const behind=scores.some(v=>v>scores[0])
  const burst=behind&&d.stars<=cfg.underdog&&rng()<cfg.chance+d.bond*cfg.bondChance
  if(burst)scores[0]+=cfg.burst
  const rank=1+scores.filter(v=>v>scores[0]).length
- const pt=[100,65,35,10][rank-1],prize=fee*(4-rank)/2
+ // Ten dogs run. Prizes go to the first three. `pt` feeds the track records only.
+ const pt=[100,65,35,10][rank-1]??0,prize=fee*Math.max(0,4-rank)/2*(rank<4)
  c.g+=prize-fee;d.runs++;if(rank===1)d.wins++
  if(rank<=3){d.podiums++;d.monthTop++}
  const course=venue?.id??String(i)
  d.course[course]=(d.course[course]??0)+pt
- d.pts=d.pts.map((p,k)=>p+pt*(k===1&&cal.weekend?2:1))
- return c.last={venue,states,burst,rank,pt,prize,fee,scores,i,id:d.id,weekly:pt*(cal.weekend?2:1)}
+ const field=venue?.field??elo.start+150*i,from=d.elo
+ d.elo+=eloChange(from,field,rank,d.seasonRuns);d.seasonRuns++
+ d.pts=[d.pts[0]+d.elo-from,d.pts[1]+d.elo-from,0]
+ return c.last={season:{from,to:d.elo,field},venue,states,burst,rank,pt,prize,fee,scores,i,id:d.id}
 }
 
 export const total=d=>d.stats.reduce((sum,x)=>sum+x,0)
@@ -214,7 +232,7 @@ export function roster(c,{ice=false,type=-1,star=0,sort=0}={}){
  const priority=p=>p.id===c.id?0:p.id===racer(c).id?1:2
  const strength=(a,b)=>total(b)-total(a)
  const stars=(a,b)=>b.stars-a.stars||strength(a,b)
- const order=[(a,b)=>b.pts[2]-a.pts[2]||priority(a)-priority(b)||stars(a,b),stars,strength,
+ const order=[(a,b)=>b.elo-a.elo||priority(a)-priority(b)||stars(a,b),stars,strength,
   (a,b)=>a.type-b.type||stars(a,b),(a,b)=>b.id-a.id,(a,b)=>b.bond-a.bond]
  return c.dogs.filter(p=>!!p.ice===ice&&(!star||p.stars===star)&&(type<0||p.type===type)).sort(order[sort])
 }
@@ -250,7 +268,8 @@ export function mood(d,today){
 export function trainerStats(c){
  const sum=key=>c.dogs.reduce((s,d)=>s+(d[key]||0),0)
  const runs=sum('runs'),wins=sum('wins'),podiums=sum('podiums')
- return {runs,wins,podiums,winRate:runs?wins*100/runs:0,topRate:runs?podiums*100/runs:0}
+ const trainings=c.dogs.reduce((s,d)=>s+4500-d.left,0)
+ return {dogs:c.dogs.length,trainings,runs,wins,podiums,winRate:runs?wins*100/runs:0,topRate:runs?podiums*100/runs:0}
 }
 export function courseBoard(c,id){
  return c.dogs.filter(d=>d.course?.[id]>0).sort((a,b)=>b.course[id]-a.course[id])
