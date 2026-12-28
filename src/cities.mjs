@@ -1,13 +1,24 @@
-// IDs persist in saved results. Difficulty selects the V4 opponent curve.
+// IDs persist in saved results. Venues are listed in ladder order, easiest first; difficulty is the step on it
+// and sets the length of the race animation.
+// 018 revision: entry fee by track length in metres, per docs/CITY-BUILDING.md. There is no 300 m tier.
+export const ladder={150:500,450:1500,800:4000}
+// 018 round 3: strength of the weakest and the strongest rival, by the stars of the dog that enters (test values).
+// Round 2 set the 1, 3 and 5 star targets around a new dog of that tier. The 2 and 4 star bands lie between their
+// neighbours; `between` is how far up. An even split left new 4-star dogs at -8%, short of the -10% to -20% goal.
+export const targets={1:[2100,3900],3:[3050,5650],5:[3900,7200]},between={2:.5,4:.55}
+export const tierBand=stars=>targets[stars]??targets[stars-1].map((v,i)=>Math.round(v+(targets[stars+1][i]-v)*between[stars]))
+// Bands of one venue, for 1 to 5 stars. Its own tier is the floor, so a lower dog never gets easier rivals there.
+const bandsFrom=tier=>[1,2,3,4,5].map(stars=>tierBand(Math.max(stars,tier)))
+// rivalStars is the venue's own tier and the stars its rivals show.
 // 017: field is the average season points of the nine opponents (test values).
 // 016: spot is the plate position on the city map, in percent of the map section [left, top].
 export const cities=[{
  id:'memphis',name:'Memphis',state:'TN',
  casino:{name:'River King',spot:[1,49]},
  venues:[
-  {id:'river',plate:'asphalt',spot:[4,25],name:'ASPHALT',kind:'STREET CIRCUIT',zone:'Downtown',meters:150,surface:'Asphalt',curve:0,weather:'Clear',weights:[35,5,5,50,5],theme:'#994f32',difficulty:0,field:1000,fee:2000},
-  {id:'mill',plate:'steel',spot:[55,42],name:'STEEL FACTORY',kind:'RING',zone:'Industrial zone',meters:300,surface:'Steel',curve:50,weather:'Haze',weights:[40,15,25,10,10],theme:'#415e6d',difficulty:1,field:1150,fee:3000},
-  {id:'delta',plate:'mud',spot:[53,74],name:'MUDDY DELTA',kind:'DIRT TRACK',zone:'City edge',meters:450,surface:'Mud',curve:70,weather:'Light rain',weights:[10,15,45,10,20],theme:'#6b4426',difficulty:2,field:1300,fee:4000}
+  {id:'river',plate:'asphalt',spot:[4,25],name:'ASPHALT',kind:'STREET CIRCUIT',zone:'Downtown',meters:150,surface:'Asphalt',curve:0,weather:'Clear',weights:[35,5,5,50,5],theme:'#994f32',difficulty:0,field:1000,bands:bandsFrom(1),rivalStars:1,fee:ladder[150]},
+  {id:'mill',plate:'steel',spot:[55,42],name:'STEEL FACTORY',kind:'RING',zone:'Industrial zone',meters:450,surface:'Steel',curve:50,weather:'Haze',weights:[40,15,25,10,10],theme:'#415e6d',difficulty:1,field:1150,bands:bandsFrom(3),rivalStars:3,fee:ladder[450]},
+  {id:'delta',plate:'mud',spot:[53,74],name:'MUDDY DELTA',kind:'DIRT TRACK',zone:'City edge',meters:800,surface:'Mud',curve:70,weather:'Light rain',weights:[10,15,45,10,20],theme:'#6b4426',difficulty:2,field:1300,bands:bandsFrom(5),rivalStars:5,fee:ladder[800]}
  ]
 }]
 // 017: five reels, three rows, ten lines, G in and G out. Symbols follow casino-symbols.webp from left to right.

@@ -535,7 +535,7 @@ body:has(.tread){--lane:clamp(150px,25.5dvh,250px);--run:min(72vw,310px);--bg:ca
 
 /* 016 • ranking podium, city map, venue page and casino */
 body:has(.podium),body:has(.hall){padding-bottom:calc(16px + env(safe-area-inset-bottom))}
-body:has(.podium){padding-bottom:calc(104px + env(safe-area-inset-bottom));background:#0b0d0f}
+body:has(.podium){padding-bottom:calc(112px + env(safe-area-inset-bottom));background:#0b0d0f}
 /* The arena fills the page and scrolls with it. Its banner hangs behind the three dogs. */
 main:has(.podium){background:linear-gradient(#0b0d0f66,transparent 130px 330px,#0b0d0fd9 470px,#0b0d0f calc(min(100vw,430px)*1.8)),url(../design/assets/ranking-bg.webp) 50% calc(min(100vw,430px)*-.29)/100% auto no-repeat}
 .podium{position:relative;margin:0 -14px;padding-top:66px;overflow:hidden}
@@ -587,12 +587,12 @@ main:has(.podium){background:linear-gradient(#0b0d0f66,transparent 130px 330px,#
 .entry.you,.pinned .entry{border-color:#ffb08f;background:linear-gradient(100deg,#e8420f 15%,#b52a08 15.3% 66%,#d5390c 66.3%)}
 .you :is(em,small),.pinned :is(em,div small),.pinned .entry>:is(strong,span) small{color:#ffe1d4}
 .entry.you>strong,.pinned .entry>strong{color:#fff}
-.pinned{position:fixed;z-index:5;bottom:0;left:50%;translate:-50% 0;width:min(100%,430px);padding:0 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#0b0d0f 26%)}
+.pinned{position:fixed;z-index:5;bottom:0;left:50%;translate:-50% 0;width:min(100%,430px);padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:#0b0d0f;border-top:1px solid #55626c}
 .pinned>small{display:inline-block;padding:3px 16px 3px 10px;background:#2a3036;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 100%,0 100%);font:italic 800 10px Arial;color:#fff}
 .pinned>i{float:right;padding:3px 10px 3px 16px;background:#ff8a4d;clip-path:polygon(9px 0,100% 0,100% 100%,0 100%);font:italic 800 10px Arial;color:#1a0b05}
 .pinned .entry{height:58px}
 .pinned u{padding:1px 5px;background:#14100e;text-decoration:none;font-size:10px}
-.pinned.go{padding-top:22px}
+.pinned.go{padding-top:12px}
 
 body:has(.city){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .city{position:relative;height:max(calc(100dvh - 64px - env(safe-area-inset-bottom)),min(100vw,430px)*1.55);margin:0 -14px;padding:0;border:0;border-radius:0;overflow:hidden;background:linear-gradient(#0b0d0f80,transparent 20%),url(../design/assets/city-memphis-bg-v2.webp) 50% 55%/cover}

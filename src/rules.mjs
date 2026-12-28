@@ -1,12 +1,6 @@
 import {newLog} from './bond.mjs'
 export const types=['INFERNO','VOLT','ONYX','RUSH','GHOST']
 export const skills=['速度','耐力','敏捷','爆發','智慧']
-export const tracks=[
- ['霓虹碼頭',150,[35,5,5,50,5],'柏油直線'],
- ['鋼廠環道',300,[40,15,25,10,10],'鋼板環道'],
- ['赤土峽谷',450,[10,15,45,10,20],'紅土連彎'],
- ['高地牧場',600,[10,50,15,20,5],'草地爬坡'],
- ['荒漠迴廊',800,[5,35,15,5,40],'沙地髮夾彎']]
 // Internal temperament names. 013: never show these in the UI.
 export const traits=['好勝','黏人','傲嬌','膽小','好奇']
 export const pick=n=>Math.floor(Math.random()*n)
@@ -17,7 +11,9 @@ export const cfg={
  start:[3600,2800],step:[900,700],cap:9999,limits:[8000,8500,9000,9500,9999],
  growth:[50,30,15,5,0],volatility:[.18,.15,.12,.09,.06],
  temperament:[1.15,.9,1,1.2,.95],bondDamping:.003,good:.04,
- underdog:2,chance:.15,bondChance:.0015,burst:1400,late:.68,
+ // 018 round 2: chance that a beaten dog comes back to win. It falls with the strength gap to the field, whatever
+ // the stars: peak at no gap, divided by e for every `scale` of relative gap. Full bond (100) adds 5% of the chance.
+ comeback:{peak:.06,scale:.25,bond:.0005},late:.68,
  partPrice:5,partGain:100,maxLevel:5,
  // 015: the slot is 3x5. Star odds and unit gains are scaled so an average spin still pays what the
  // old 20-cell (paid) and 25-cell (free) reels paid; see tests/rules.mjs.
@@ -200,29 +196,50 @@ export function condition(d,rng){
  const delta=(2*rng()-1)*spread
  return {factor:1+delta,label:delta>cfg.good?'狀態絕佳':delta< -cfg.good?'有點緊張':'發揮穩定'}
 }
-export function race(c,d,i,rng=Math.random,opponents=Array.from({length:9},(_,j)=>dog(31+j,j%5,31+j))){
- const venue=typeof i==='object'?i:null
- if(venue)i=venue.difficulty
- const fee=venue?.fee??(2+i)*1000
- const weights=venue?.weights??tracks[i][2]
+// 018: ten entry fees make the pool. The house keeps 15%; the first three share the rest (percent).
+export const purse={dogs:10,cut:15,shares:[50,30,20]}
+export function payout(fee){
+ const pool=fee*purse.dogs,cut=Math.round(pool*purse.cut/100)
+ return {pool,cut,prizes:purse.shares.map(share=>Math.round((pool-cut)*share/100))}
+}
+export const strengthOn=(d,weights)=>d.stats.reduce((sum,v,j)=>sum+v*weights[j]/100,0)
+// 018 round 3: the band depends on the venue and on the stars of the dog that enters, never on its training.
+export const bandOn=(venue,stars)=>venue.bands[stars-1]
+// Nine rival strengths, evenly spaced over the band.
+export const field=([low,high])=>Array.from({length:purse.dogs-1},(_,j)=>low+(high-low)*j/(purse.dogs-2))
+// The gap runs from the middle of the band down to the dog, as a share of that middle. A dog at or above it has no gap.
+export function comebackChance(strength,[low,high],bond=0){
+ const middle=(low+high)/2,gap=Math.max(0,middle-strength)/middle,{peak,scale,bond:share}=cfg.comeback
+ return peak*Math.exp(-gap/scale)*(1+bond*share)
+}
+// Rival looks and stars are fixed per venue too. Stars and temperament set their form swings.
+export function rivals(venue){
+ const n=venue.difficulty,tier=venue.rivalStars-1
+ return Array.from({length:purse.dogs-1},(_,j)=>{
+  const rival=dog(31+j+9*tier,(n+j+tier)%5,(n+3)*(j+17+tier)*7121)
+  rival.stars=rival.stage=venue.rivalStars
+  return rival
+ })
+}
+export function race(c,d,venue,rng=Math.random,opponents=rivals(venue)){
+ const {fee,weights,difficulty:i}=venue
  if(d.ice||c.g<fee)return
- const strength=d.stats.reduce((s,v,j)=>s+v*weights[j]/100,0)
+ const strength=strengthOn(d,weights),band=bandOn(venue,d.stars)
  const states=[d,...opponents].map(p=>condition(p,rng))
- const scores=[strength,...opponents.map((_,j)=>4200+450*i+(1700-50*i)*j/(opponents.length-1))].map((v,j)=>v*states[j].factor+rng()*2600)
+ const scores=[strength,...field(band)].map((v,j)=>v*states[j].factor+rng()*2600)
  const behind=scores.some(v=>v>scores[0])
- const burst=behind&&d.stars<=cfg.underdog&&rng()<cfg.chance+d.bond*cfg.bondChance
- if(burst)scores[0]+=cfg.burst
+ const burst=behind&&rng()<comebackChance(strength,band,d.bond)
+ if(burst)scores[0]=Math.max(...scores)+1
  const rank=1+scores.filter(v=>v>scores[0]).length
  // Ten dogs run. Prizes go to the first three. `pt` feeds the track records only.
- const pt=[100,65,35,10][rank-1]??0,prize=fee*Math.max(0,4-rank)/2*(rank<4)
+ const pt=[100,65,35,10][rank-1]??0,{pool,cut,prizes}=payout(fee),prize=prizes[rank-1]??0
  c.g+=prize-fee;d.runs++;if(rank===1)d.wins++
  if(rank<=3){d.podiums++;d.monthTop++}
- const course=venue?.id??String(i)
- d.course[course]=(d.course[course]??0)+pt
- const field=venue?.field??elo.start+150*i,from=d.elo
- d.elo+=eloChange(from,field,rank,d.seasonRuns);d.seasonRuns++
+ d.course[venue.id]=(d.course[venue.id]??0)+pt
+ const from=d.elo
+ d.elo+=eloChange(from,venue.field,rank,d.seasonRuns);d.seasonRuns++
  d.pts=[d.pts[0]+d.elo-from,d.pts[1]+d.elo-from,0]
- return c.last={season:{from,to:d.elo,field},venue,states,burst,rank,pt,prize,fee,scores,i,id:d.id}
+ return c.last={season:{from,to:d.elo,field:venue.field},venue,states,burst,rank,pt,pool,cut,prize,fee,scores,i,id:d.id}
 }
 
 export const total=d=>d.stats.reduce((sum,x)=>sum+x,0)

@@ -1,5 +1,5 @@
 import {cities,casinoGame,casinoRoll,casinoWins} from './cities.mjs'
-import {elo,eloChange,topDogs,displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,types,tracks,pick,dog,calendar,fresh,active,total,power,racer,roster,freeze,cfg,purchase,goods,payment,limit,migrate,recruit,upgrade,board,settle,claim,spin,race} from './rules.mjs'
+import {elo,eloChange,topDogs,displayAfterSwipe,visibleRank,trainerStats,mood,reaction,courseBoard,types,pick,dog,calendar,fresh,active,total,power,racer,roster,freeze,cfg,purchase,goods,payment,limit,migrate,recruit,upgrade,board,settle,claim,spin,race,rivals,purse} from './rules.mjs'
 import {hound,face,body,dash} from './art.mjs'
 import {voice,notes,touch,likes,tier,spots,tug,tugHit,holds} from './bond.mjs'
 import {stage,scripts} from './yard.mjs'
@@ -584,17 +584,6 @@ async function train(d,count){
   '<p>'+(skills[target]||'Balanced')+' / Bet ×'+bet+(boost>1?' / Boost ×'+boost:'')+' / '+completed+(completed>1?' spins':' spin')+(freeCount?' + '+freeCount+' free':'')+'</p>'+
   '<p>Used '+fmt(completed*paid)+' G'+(stockBefore>c.stock?' and '+(stockBefore-c.stock)+' BOOST':'')+'</p>')
 }
-// Match opponents from the same performance tier without changing V4 score coefficients.
-function rivals(){
- const d=runner()
- const power=d.stats.reduce((sum,v,j)=>sum+v*venue().weights[j]/100,0)
- const tier=Math.min(4,Math.floor(power/2000))
- return Array.from({length:9},(_,j)=>{
-  const rival=dog(31+j+9*tier,(track+j+tier)%5,(track+3)*(j+17+tier)*7121)
-  rival.stars=rival.stage=tier+1
-  return rival
- })
-}
 // 016: the city map. The four plates are cut from race-city-concept-final.webp.
 function cityMap(){
  const plate=(file,[x,y],act,label)=>'<button data-a="'+act+'" class="spot" aria-label="'+label+'" style="left:'+x+'%;top:'+y+'%;background-image:url(design/assets/cut/plate-'+file+'.webp)"></button>'
@@ -612,7 +601,7 @@ function venuePage(){
  title('YOUR RACER','Home display stays the same')+
  '<div class="entrant">'+face(d)+'<div><select aria-label="Racer" id="choose">'+active(c).map(p=>'<option value="'+p.id+'" '+(p===d?'selected':'')+'>'+name(p)+' / '+short[p.type]+' / '+p.stage+'★</option>').join('')+'</select>'+stars(d)+' <span>'+fmt(total(d))+' TOTAL</span></div></div>'+
  '<div class="stakes"><div><small>YOUR PTS</small><b>'+fmt(d.elo)+'</b></div><div><small>FIELD AVERAGE</small><b>'+fmt(t.field)+'</b></div><div><small>1ST / LAST</small><b>'+sign(eloChange(d.elo,t.field,1,d.seasonRuns))+' / '+sign(eloChange(d.elo,t.field,10,d.seasonRuns))+'</b></div></div>'+
- '<div class="versus">'+rivals().map(p=>'<div>'+face(p)+'<small>'+short[p.type]+'</small></div>').join('')+'</div>'+
+ '<div class="versus">'+rivals(t).map(p=>'<div>'+face(p)+'<small>'+short[p.type]+'</small></div>').join('')+'</div>'+
  btn('RACE / '+fmt(t.fee)+' G','go','cut primary wide')+
  (c.last?btn('LAST RESULT','result','cut wide'):'')+
  title('BOARDS','One race counts for all three')+
@@ -663,10 +652,10 @@ async function roll(){
 async function run(d){
  const t=venue()
  if(c.g<t.fee)return lack('g',t.fee)
- const r=race(c,d,t,Math.random,rivals())
+ const field=rivals(t),r=race(c,d,t,Math.random,field)
  if(!r)return
  r.city=city.id;save();busy=true;header();scrollTo(0,0)
- main.innerHTML=title(t.name+' '+t.kind,t.meters+' M')+'<div class="road">'+[d,...rivals()].map((p,i)=>'<div><small>'+(i?'CPU '+i:'YOU')+'　'+name(p)+'</small>'+hound(p,'moving')+'</div>').join('')+'</div>'
+ main.innerHTML=title(t.name+' '+t.kind,t.meters+' M')+'<div class="road">'+[d,...field].map((p,i)=>'<div><small>'+(i?'CPU '+i:'YOU')+'　'+name(p)+'</small>'+hound(p,'moving')+'</div>').join('')+'</div>'
  $('.road').style.setProperty('--road',t.theme)
  const duration=Math.min(14000,4500+1600*t.difficulty)
  const order=r.scores.map((_,i)=>i).sort((a,b)=>r.scores[b]-r.scores[a])
@@ -701,9 +690,9 @@ async function run(d){
 const form={'狀態絕佳':'Top form','有點緊張':'A little tense','發揮穩定':'Steady'}
 function result(){
  const r=c.last,d=c.dogs.find(x=>x.id===r.id),v=city.venues.find(x=>x.id===r.venue?.id)
- return title('RESULT','FINISH / '+(r.venue?.meters??tracks[r.i][1])+' M')+
+ return title('RESULT','FINISH'+(r.venue?' / '+r.venue.meters+' M':''))+
  '<section class="finish"><small>'+(v?v.name+' '+v.kind:'TRACK '+(r.i+1))+'</small><strong>#'+r.rank+'</strong>'+body(d)+profile(d)+(r.states?'<b class="gold">'+form[r.states[0].label]+' ×'+r.states[0].factor.toFixed(2)+'</b>':'')+'<p>'+(r.burst?'COMEBACK! It was not over yet.':EN.replies[d.trait])+'</p></section>'+
- '<section>'+row('Prize','<b>'+sign(r.prize)+' G</b>')+row('Entry fee','<b>−'+fmt(r.fee)+' G</b>')+row('Track record points','<b>'+sign(r.pt)+'</b>')+(r.season?row('Season points','<b>'+fmt(r.season.from)+' → '+fmt(r.season.to)+' ('+sign(r.season.to-r.season.from)+')</b>'):'')+row(periods[period]+' rank','<b>'+rankText(board(c,period))+'</b>')+'</section><div class="actions">'+btn('RANKING','rank','cut')+btn('RACE AGAIN','again','cut primary')+'</div>'
+ '<section>'+(r.pool?row('Prize pool','<b>'+fmt(r.pool)+' G</b>')+row('House cut '+purse.cut+'%','<b>−'+fmt(r.cut)+' G</b>'):'')+row('Your finish','<b>#'+r.rank+'</b>')+row('Your prize','<b>'+sign(r.prize)+' G</b>')+row('Entry fee','<b>−'+fmt(r.fee)+' G</b>')+row('Track record points','<b>'+sign(r.pt)+'</b>')+(r.season?row('Season points','<b>'+fmt(r.season.from)+' → '+fmt(r.season.to)+' ('+sign(r.season.to-r.season.from)+')</b>'):'')+row(periods[period]+' rank','<b>'+rankText(board(c,period))+'</b>')+'</section><div class="actions">'+btn('RANKING','rank','cut')+btn('RACE AGAIN','again','cut primary')+'</div>'
 }
 function render(){
  settle(c);save();header()
